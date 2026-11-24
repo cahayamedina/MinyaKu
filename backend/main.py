@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from routers.auth_router import router as auth_router
+from routers.deposit_router import router as deposit_router
 from routers.user_router import router as user_router
 
 app = FastAPI(
@@ -39,3 +40,4 @@ async def health_check():
 
 app.include_router(auth_router)
 app.include_router(user_router)
+app.include_router(deposit_router)

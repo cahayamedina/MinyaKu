@@ -29,9 +29,9 @@ export function StatusBadge({ status }: { status: DepositStatus }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300">
-      <Clock className="w-3.5 h-3.5 text-slate-600" />
-      Baru dicatat
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200">
+      <Clock className="w-3.5 h-3.5 text-blue-700" />
+      Menunggu konfirmasi
     </span>
   );
 }
@@ -136,11 +136,13 @@ export function ProofUploadField({
   label = "Foto Bukti (Wajib)",
   value,
   onChange,
-  helperText = "Unggah foto bukti takaran / nota / berita acara (JPG/PNG/PDF)",
+  onFileDataUrlChange,
+  helperText = "Unggah foto bukti minyak jelantah / nota / berita acara (JPG/PNG/PDF)",
 }: {
   label?: string;
   value: string;
   onChange: (fileName: string) => void;
+  onFileDataUrlChange?: (dataUrl: string) => void;
   helperText?: string;
 }) {
   return (
@@ -172,6 +174,15 @@ export function ProofUploadField({
                   const file = e.target.files?.[0];
                   if (file) {
                     onChange(file.name);
+                    if (onFileDataUrlChange && file.type.startsWith("image/")) {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          onFileDataUrlChange(reader.result);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }
                   }
                 }}
               />
@@ -181,7 +192,7 @@ export function ProofUploadField({
                 type="button"
                 onClick={() =>
                   onChange(
-                    `bukti_foto_${new Date()
+                    `foto_bukti_${new Date()
                       .toISOString()
                       .slice(0, 10)}_${Math.floor(Math.random() * 900 + 100)}.jpg`
                   )
@@ -195,6 +206,94 @@ export function ProofUploadField({
         </div>
       </div>
     </div>
+  );
+}
+
+export function ProofBadgeButton({
+  fileName,
+  proofUrl,
+  uploadedByLabel = "Diunggah Warga",
+}: {
+  fileName: string;
+  proofUrl?: string;
+  uploadedByLabel?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sage/50 hover:bg-sage text-forest text-xs font-semibold border border-forest/20 transition max-w-full"
+        title="Klik untuk memeriksa foto bukti yang diunggah warga (FR-03 & FR-04)"
+      >
+        <FileImage className="w-3.5 h-3.5 shrink-0" />
+        <span className="truncate max-w-[170px]">{fileName}</span>
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-card border border-line shadow-xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-forest">
+                  Pemeriksaan Foto Bukti Setoran ({uploadedByLabel})
+                </span>
+                <h3 className="text-sm sm:text-base font-bold text-ink mt-0.5 break-all">
+                  {fileName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-2.5 py-1 rounded-lg border border-line text-xs font-bold text-ink hover:bg-cream"
+              >
+                Tutup
+              </button>
+            </div>
+
+            {proofUrl ? (
+              <div className="rounded-xl overflow-hidden border border-line bg-cream/40 flex items-center justify-center max-h-72">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={proofUrl}
+                  alt={fileName}
+                  className="max-h-72 w-auto object-contain"
+                />
+              </div>
+            ) : (
+              <div className="rounded-xl border-2 border-dashed border-forest/30 bg-sage/30 p-6 text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-forest text-white flex items-center justify-center mx-auto">
+                  <FileImage className="w-6 h-6" />
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-forest">
+                  Pratinjau Foto Bukti Setoran Warga
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Berkas: <strong>{fileName}</strong>
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  Sesuai FR-03 & FR-04 PRD: Foto bukti diunggah oleh warga saat
+                  mengajukan setoran dan diperiksa oleh Admin RT tanpa perlu
+                  mengunggah foto ulang.
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-4 py-2 rounded-xl bg-forest text-white text-xs font-semibold"
+              >
+                Selesai Memeriksa Foto
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

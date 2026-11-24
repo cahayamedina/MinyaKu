@@ -10,7 +10,7 @@ export type RTCode =
   | "RT 07";
 
 export type DepositStatus =
-  | "Baru dicatat"
+  | "Menunggu konfirmasi"
   | "Terverifikasi"
   | "Perlu diperiksa";
 
@@ -48,12 +48,46 @@ export interface OilDeposit {
   residentId: string;
   residentName: string;
   rt: RTCode;
+  /**
+   * FR-03: Volume perkiraan dari warga saat mengajukan setoran (opsional/bila diperlukan).
+   * Volume ini tidak otomatis menjadi volume resmi sebelum dikonfirmasi Admin RT.
+   */
+  estimatedVolumeLiters?: number;
+  /**
+   * FR-03: Volume aktual dalam liter yang diisi/dikonfirmasi oleh Admin RT.
+   * Bernilai 0 saat status masih "Menunggu konfirmasi".
+   */
   volumeLiters: number;
-  recordedAt: string; // ISO string
+  /**
+   * Tanggal & waktu pengajuan oleh warga (diisi otomatis oleh sistem).
+   */
+  submittedAt: string;
+  /**
+   * Tanggal & waktu pencatatan/konfirmasi (untuk kompatibilitas filter/grafik).
+   */
+  recordedAt: string;
+  /**
+   * Identitas Admin RT yang melakukan konfirmasi beserta waktu konfirmasi otomatis.
+   */
+  confirmedAt?: string;
+  confirmedById?: string;
+  confirmedByName?: string;
   recordedById: string;
   recordedByName: string;
   status: DepositStatus;
+  /**
+   * Catatan dari warga saat mengajukan setoran.
+   */
+  residentNotes?: string;
+  /**
+   * Catatan/alasan dari Admin RT saat mengonfirmasi atau menandai "Perlu diperiksa".
+   */
+  adminNotes?: string;
   notes?: string;
+  /**
+   * FR-03: Foto bukti setoran yang diunggah warga saat mengajukan setoran.
+   * Admin RT hanya memeriksa foto ini tanpa mengunggah foto baru.
+   */
   proofFileName: string;
   proofUrl?: string;
 }

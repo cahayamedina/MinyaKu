@@ -1,7 +1,12 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Muat file .env baik dari folder backend/ maupun dari root folder proyek MinyaKu/
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_ROOT_DIR = _BACKEND_DIR.parent
+load_dotenv(_ROOT_DIR / ".env")
+load_dotenv(_BACKEND_DIR / ".env")
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://dcydwhlrpgoquvklbtbr.supabase.co").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_publishable_BbqOiax3pravZEMWfE-v7A_TYClluqi")

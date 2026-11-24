@@ -5,12 +5,13 @@ import { useApp } from "@/context/AppContext";
 import {
   Card,
   EmptyState,
+  ProofBadgeButton,
   RoleDeniedBanner,
   StatusBadge,
   formatLiters,
 } from "@/components/ui";
 import { DepositStatus } from "@/lib/types";
-import { CheckCircle2, Edit3, FileImage, Search } from "lucide-react";
+import { CheckCircle2, Edit3, Search } from "lucide-react";
 
 export default function RTCollectionHistoryPage() {
   const { currentUser, deposits, updateDepositStatus } = useApp();
@@ -93,9 +94,9 @@ export default function RTCollectionHistoryPage() {
             className="w-full rounded-xl border border-line px-3 py-2 text-xs sm:text-sm bg-white"
           >
             <option value="SEMUA">Semua Status Verifikasi</option>
+            <option value="Menunggu konfirmasi">Menunggu konfirmasi</option>
             <option value="Terverifikasi">Terverifikasi</option>
             <option value="Perlu diperiksa">Perlu diperiksa</option>
-            <option value="Baru dicatat">Baru dicatat</option>
           </select>
         </div>
       </Card>
@@ -126,29 +127,68 @@ export default function RTCollectionHistoryPage() {
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <p className="font-bold text-forest">{dep.id}</p>
                         <p className="text-xs text-ink-muted">
-                          {new Date(dep.recordedAt).toLocaleString("id-ID", {
+                          Pengajuan:{" "}
+                          {new Date(
+                            dep.submittedAt || dep.recordedAt
+                          ).toLocaleString("id-ID", {
                             dateStyle: "medium",
                             timeStyle: "short",
                           })}
                         </p>
+                        {dep.confirmedAt && (
+                          <p className="text-[11px] text-forest">
+                            Dikonfirmasi:{" "}
+                            {new Date(dep.confirmedAt).toLocaleString("id-ID", {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            })}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-ink">
-                        {dep.residentName}
+                        <p>{dep.residentName}</p>
+                        {dep.confirmedByName && (
+                          <p className="text-[11px] text-ink-muted font-normal">
+                            Oleh: {dep.confirmedByName}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 font-bold text-forest whitespace-nowrap">
-                        {formatLiters(dep.volumeLiters)}
+                        {dep.status === "Menunggu konfirmasi" ? (
+                          <div>
+                            <span className="text-xs text-blue-900">
+                              Menunggu Konfirmasi
+                            </span>
+                            {dep.estimatedVolumeLiters && (
+                              <p className="text-[11px] text-ink-muted font-normal">
+                                Perkiraan: ~
+                                {formatLiters(dep.estimatedVolumeLiters)}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <div>
+                            <span>{formatLiters(dep.volumeLiters)}</span>
+                            {dep.estimatedVolumeLiters && (
+                              <p className="text-[11px] text-ink-muted font-normal">
+                                Perkiraan: ~
+                                {formatLiters(dep.estimatedVolumeLiters)}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <StatusBadge status={dep.status} />
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-forest">
-                          <FileImage className="w-3.5 h-3.5" />
-                          {dep.proofFileName}
-                        </span>
-                        {dep.notes && (
-                          <p className="text-xs text-ink-muted mt-0.5">
-                            {dep.notes}
+                        <ProofBadgeButton
+                          fileName={dep.proofFileName}
+                          proofUrl={dep.proofUrl}
+                        />
+                        {(dep.adminNotes || dep.residentNotes || dep.notes) && (
+                          <p className="text-xs text-ink-muted mt-1">
+                            {dep.adminNotes || dep.residentNotes || dep.notes}
                           </p>
                         )}
                       </td>
@@ -188,8 +228,8 @@ export default function RTCollectionHistoryPage() {
                                 <option value="Perlu diperiksa">
                                   Perlu diperiksa
                                 </option>
-                                <option value="Baru dicatat">
-                                  Baru dicatat
+                                <option value="Menunggu konfirmasi">
+                                  Menunggu konfirmasi
                                 </option>
                               </select>
                             </div>

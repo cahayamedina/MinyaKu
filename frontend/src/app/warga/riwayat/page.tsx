@@ -5,12 +5,13 @@ import { useApp } from "@/context/AppContext";
 import {
   Card,
   EmptyState,
+  ProofBadgeButton,
   RoleDeniedBanner,
   StatusBadge,
   formatLiters,
 } from "@/components/ui";
 import { DepositStatus } from "@/lib/types";
-import { FileImage, Filter, Search } from "lucide-react";
+import { Filter, Search } from "lucide-react";
 
 export default function ResidentHistoryPage() {
   const { currentUser, deposits } = useApp();
@@ -76,9 +77,9 @@ export default function ResidentHistoryPage() {
               className="w-full rounded-xl border border-line px-3 py-2 text-xs sm:text-sm bg-white"
             >
               <option value="SEMUA">Semua Status Verifikasi</option>
+              <option value="Menunggu konfirmasi">Menunggu konfirmasi</option>
               <option value="Terverifikasi">Terverifikasi</option>
               <option value="Perlu diperiksa">Perlu diperiksa</option>
-              <option value="Baru dicatat">Baru dicatat</option>
             </select>
           </div>
 
@@ -109,11 +110,11 @@ export default function ResidentHistoryPage() {
               <thead>
                 <tr className="bg-cream/70 border-b border-line text-[11px] uppercase tracking-wider font-bold text-ink-muted">
                   <th className="py-3 px-4">ID Setoran</th>
-                  <th className="py-3 px-4">Tanggal & Waktu</th>
-                  <th className="py-3 px-4">Titik RT & Pencatat</th>
-                  <th className="py-3 px-4">Volume Aktual</th>
+                  <th className="py-3 px-4">Waktu Pengajuan & Konfirmasi</th>
+                  <th className="py-3 px-4">Titik RT & Konfirmator</th>
+                  <th className="py-3 px-4">Volume (Perkiraan vs Aktual)</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Bukti & Catatan</th>
+                  <th className="py-3 px-4">Foto Bukti Warga & Catatan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line text-xs sm:text-sm">
@@ -123,33 +124,69 @@ export default function ResidentHistoryPage() {
                       {dep.id}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-ink">
-                      {new Date(dep.recordedAt).toLocaleString("id-ID", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                      <p className="font-medium">
+                        Diajukan:{" "}
+                        {new Date(
+                          dep.submittedAt || dep.recordedAt
+                        ).toLocaleString("id-ID", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </p>
+                      {dep.confirmedAt && (
+                        <p className="text-[11px] text-ink-muted">
+                          Dikonfirmasi:{" "}
+                          {new Date(dep.confirmedAt).toLocaleString("id-ID", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <p className="font-semibold text-ink">{dep.rt}</p>
                       <p className="text-xs text-ink-muted">
-                        {dep.recordedByName}
+                        {dep.confirmedByName || dep.recordedByName}
                       </p>
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-forest whitespace-nowrap">
-                      {formatLiters(dep.volumeLiters)}
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      {dep.status === "Menunggu konfirmasi" ? (
+                        <div>
+                          <span className="text-xs font-bold text-blue-900">
+                            Menunggu Penakaran RT
+                          </span>
+                          {dep.estimatedVolumeLiters && (
+                            <p className="text-[11px] text-ink-muted">
+                              Perkiraan Anda: ~
+                              {formatLiters(dep.estimatedVolumeLiters)}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <span className="font-bold text-forest">
+                            {formatLiters(dep.volumeLiters)}
+                          </span>
+                          {dep.estimatedVolumeLiters && (
+                            <p className="text-[11px] text-ink-muted">
+                              Perkiraan awal: ~
+                              {formatLiters(dep.estimatedVolumeLiters)}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <StatusBadge status={dep.status} />
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 text-xs text-forest font-medium">
-                        <FileImage className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate max-w-[180px]">
-                          {dep.proofFileName}
-                        </span>
-                      </div>
-                      {dep.notes && (
-                        <p className="text-xs text-ink-muted mt-0.5">
-                          {dep.notes}
+                      <ProofBadgeButton
+                        fileName={dep.proofFileName}
+                        proofUrl={dep.proofUrl}
+                      />
+                      {(dep.adminNotes || dep.residentNotes || dep.notes) && (
+                        <p className="text-xs text-ink-muted mt-1">
+                          {dep.adminNotes || dep.residentNotes || dep.notes}
                         </p>
                       )}
                     </td>

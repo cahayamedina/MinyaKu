@@ -72,7 +72,7 @@ export default function ResidentDashboardPage() {
             className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cream text-forest font-bold text-xs sm:text-sm hover:bg-white transition shrink-0"
           >
             <MapPin className="w-4 h-4" />
-            Lihat Lokasi & Cara Setor
+            Ajukan Setoran & Lokasi Titik RT
           </Link>
         </div>
       </div>

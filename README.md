@@ -71,15 +71,15 @@ MinyaKu/
 
 1. **Warga (`/warga/*`)**
    - **Beranda & Grafik Tren Kontribusi Pribadi:** Menampilkan total liter minyak jelantah terverifikasi dan grafik tren (Harian, Mingguan, Bulanan).
-   - **Setor Minyak Jelantah (`/warga/setor`):** Informasi lokasi titik pengumpulan RT terkait dan panduan setor langsung tanpa perlu booking jadwal.
-   - **Riwayat Setoran & Kontribusi (`/warga/riwayat`, `/warga/kontribusi`):** Daftar catatan setoran beserta status verifikasi dan foto bukti.
-   - **Leaderboard Warga (`/warga/leaderboard`):** Peringkat kontribusi liter warga (dilengkapi pengaturan privasi nama).
+   - **Setor Minyak Jelantah (`/warga/setor`):** Menampilkan informasi titik pengumpulan RT terkait, panduan penyerahan langsung (tanpa booking jadwal), serta **formulir pengajuan setoran dengan unggah foto bukti minyak jelantah (wajib oleh warga)** yang tersimpan dengan status awal `Menunggu konfirmasi`.
+   - **Riwayat Setoran & Kontribusi (`/warga/riwayat`, `/warga/kontribusi`):** Daftar catatan pengajuan/setoran beserta status (`Menunggu konfirmasi`, `Terverifikasi`, `Perlu diperiksa`) dan pratinjau foto bukti yang diunggah warga.
+   - **Leaderboard Warga (`/warga/leaderboard`):** Peringkat kontribusi liter warga berdasarkan setoran `Terverifikasi` (dilengkapi pengaturan privasi nama).
    - **Transparansi Dana Program (`/warga/dana`):** Ringkasan dana masuk, rincian per kategori pengeluaran, dan saldo dana tercatat (*read-only*).
    - **Profil & Ganti PIN (`/warga/profil`):** Pengaturan privasi nama pada leaderboard dan penggantian PIN 6 digit pribadi.
 
 2. **Admin RT / Relawan Pencatat (`/rt/*` — 7 RT)**
-   - **Dashboard Operasional RT (`/rt`):** Ringkasan capaian liter RT terkait dan grafik tren pengumpulan RT.
-   - **Catat Setoran Cepat (`/rt/catat`):** Pemilihan warga RT, tombol cepat takaran liter, unggah foto bukti wajib, tinjau sebelum simpan, dan pencegahan *double-submit*.
+   - **Dashboard Operasional RT (`/rt`):** Menampilkan total volume terverifikasi RT, jumlah pengajuan yang menunggu konfirmasi, setoran hari ini, setoran yang perlu diperiksa, akses melihat foto bukti unggahan warga, dan grafik tren pengumpulan RT.
+   - **Konfirmasi Setoran (`/rt/catat`):** Memeriksa daftar pengajuan warga yang `Menunggu konfirmasi`, melihat foto bukti yang telah diunggah warga (tanpa kewajiban Admin RT mengunggah foto baru), memasukkan/mengonfirmasi volume aktual dalam liter, serta memverifikasi (`Terverifikasi`) atau menandai `Perlu diperiksa` dengan alasan/catatan.
    - **Riwayat & Rekap RT (`/rt/riwayat`, `/rt/rekap`):** Daftar pengumpulan tingkat RT dan rekap kontribusi per warga di RT tersebut.
    - **Transparansi Dana Program (`/rt/dana`):** Ringkasan keuangan program RW (*read-only*).
    - **Profil Relawan & Titik RT (`/rt/profil`):** Pengaturan alamat titik pengumpulan RT dan penggantian PIN Admin RT.

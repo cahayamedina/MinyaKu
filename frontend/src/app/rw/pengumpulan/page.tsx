@@ -5,6 +5,7 @@ import { useApp } from "@/context/AppContext";
 import {
   Card,
   EmptyState,
+  ProofBadgeButton,
   RoleDeniedBanner,
   StatCard,
   StatusBadge,
@@ -16,7 +17,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Edit3,
-  FileImage,
   Search,
   Sliders,
 } from "lucide-react";
@@ -286,9 +286,9 @@ export default function RWCollectionManagementPage() {
             className="w-full rounded-xl border border-line px-3 py-2 text-xs sm:text-sm bg-white"
           >
             <option value="SEMUA">Semua Status Verifikasi</option>
+            <option value="Menunggu konfirmasi">Menunggu konfirmasi</option>
             <option value="Terverifikasi">Terverifikasi</option>
             <option value="Perlu diperiksa">Perlu diperiksa</option>
-            <option value="Baru dicatat">Baru dicatat</option>
           </select>
         </div>
       </Card>
@@ -347,13 +347,13 @@ export default function RWCollectionManagementPage() {
                         <StatusBadge status={dep.status} />
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-forest">
-                          <FileImage className="w-3.5 h-3.5" />
-                          {dep.proofFileName}
-                        </span>
-                        {dep.notes && (
-                          <p className="text-xs text-ink-muted mt-0.5">
-                            {dep.notes}
+                        <ProofBadgeButton
+                          fileName={dep.proofFileName}
+                          proofUrl={dep.proofUrl}
+                        />
+                        {(dep.adminNotes || dep.residentNotes || dep.notes) && (
+                          <p className="text-xs text-ink-muted mt-1">
+                            {dep.adminNotes || dep.residentNotes || dep.notes}
                           </p>
                         )}
                       </td>
@@ -393,8 +393,8 @@ export default function RWCollectionManagementPage() {
                                 <option value="Perlu diperiksa">
                                   Perlu diperiksa
                                 </option>
-                                <option value="Baru dicatat">
-                                  Baru dicatat
+                                <option value="Menunggu konfirmasi">
+                                  Menunggu konfirmasi
                                 </option>
                               </select>
                             </div>
