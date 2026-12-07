@@ -1,4 +1,4 @@
-# Jelantah Berkah (MinyaKu) — Platform Sedekah Minyak Jelantah & Program Sembako RW
+# MinyaKu — Platform Pengelolaan Minyak Jelantah & Program Sosial RW
 
 Aplikasi web *full-stack* (**Next.js App Router** + **FastAPI** + **Supabase PostgreSQL**) untuk pengelolaan sedekah minyak jelantah warga tingkat RW (terdiri dari **7 RT** dan **1 Super Admin RW**) yang disalurkan melalui Dinas Kebersihan Kota Bekasi menjadi paket sembako seragam bagi petugas keamanan (satpam) lingkungan.
 
@@ -89,9 +89,9 @@ MinyaKu/
    - **Pengumpulan 7 RT & Penyesuaian Stok (`/rw/pengumpulan`):** Pemantauan seluruh setoran 7 RT, koreksi status dengan alasan audit, serta pencatatan penyusutan/tumpahan.
    - **Penyerahan ke Dinas (`/rw/penyerahan`):** Pencatatan serah terima volume minyak ke Dinas Kebersihan Kota Bekasi dan konfirmasi dana masuk.
    - **Dana Program (`/rw/dana`):** Pengelolaan dana masuk, pengeluaran per kategori, dan saldo tercatat secara transparan.
-   - **Pembelian Sembako & Inventaris Paket (`/rw/pembelian`, `/rw/paket-inventaris`):** Pencatatan belanja multi-item, pengaturan komposisi paket standar seragam, dan kalkulasi otomatis item pembatas (*limiting item*).
-   - **Distribusi Sembako Satpam (`/rw/distribusi`):** Pencatatan penyaluran paket sembako seragam kepada satpam penerima manfaat.
-   - **Manajemen Pengguna & Laporan (`/rw/pengguna`, `/rw/laporan`):** Pengelolaan akun Warga/Admin RT, reset PIN, log audit, dan ekspor 6 laporan CSV terpisah.
+   - **Pembelian Sembako & Paket Standar (`/rw/pembelian`, `/rw/paket-inventaris`):** Pencatatan belanja multi-item (otomatis tercatat sebagai pengeluaran Dana Program) dan pengaturan komposisi paket sembako standar seragam.
+   - **Distribusi Sembako Satpam (`/rw/distribusi`):** Pencatatan penyaluran paket sembako seragam kepada satpam penerima manfaat beserta snapshot komposisi paket.
+   - **Manajemen Pengguna & Laporan (`/rw/pengguna`, `/rw/laporan`):** Pengelolaan akun Warga/Admin RT, reset PIN, log audit, dan ekspor 5 laporan CSV terpisah.
 
 ---
 

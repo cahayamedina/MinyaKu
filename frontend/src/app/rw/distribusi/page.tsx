@@ -79,9 +79,6 @@ export default function GroceryDistributionPage() {
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const totalPreparedLifetime =
-    metrics.maxCompletePackagesAvailable + metrics.totalPackagesDistributed;
-
   return (
     <div className="space-y-5">
       <div>
@@ -90,30 +87,30 @@ export default function GroceryDistributionPage() {
         </h1>
         <p className="text-xs sm:text-sm text-ink-muted mt-1">
           Setiap satpam menerima 1 paket sembako dengan komposisi yang sama
-          (Aturan Bisnis #9 & #10). Jumlah distribusi tidak boleh melebihi paket
-          lengkap yang tersedia.
+          (Aturan Bisnis #9 &amp; #10). Setiap catatan distribusi menyimpan
+          snapshot komposisi paket standar aktif (Bab 9.3).
         </p>
       </div>
 
-      {/* Ringkasan Paket Disiapkan, Didistribusikan, dan Tersisa (FR-12) */}
+      {/* Ringkasan Distribusi Paket Sembako (FR-12) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <StatCard
-          label="Total Paket Lengkap Pernah Disiapkan"
-          value={`${totalPreparedLifetime} Paket`}
-          subtext="Akumulasi kapasitas paket dari stok"
-          icon={<Package className="w-5 h-5" />}
-        />
-        <StatCard
+          highlight
           label="Total Paket Sudah Didistribusikan"
           value={`${metrics.totalPackagesDistributed} Paket`}
           subtext={`Diserahkan kepada ${metrics.totalPackagesDistributed} satpam`}
           icon={<HeartHandshake className="w-5 h-5" />}
         />
         <StatCard
-          highlight
-          label="Paket Lengkap Tersisa (Siap Salur)"
-          value={`${metrics.maxCompletePackagesAvailable} Paket`}
-          subtext="Batas maksimum yang dapat didistribusikan saat ini"
+          label="Total Sesi Distribusi Tercatat"
+          value={`${distributions.length} Sesi`}
+          subtext="Data historis distribusi dapat ditelusuri"
+          icon={<Package className="w-5 h-5" />}
+        />
+        <StatCard
+          label="Komposisi Paket Standar Aktif"
+          value={`${packageComposition.length} Item Seragam`}
+          subtext="Disimpan sebagai snapshot pada setiap distribusi"
           icon={<ShieldCheck className="w-5 h-5" />}
         />
       </div>
@@ -142,8 +139,7 @@ export default function GroceryDistributionPage() {
           </span>
           {packageComposition.length === 0 ? (
             <span className="text-amber-800">
-              Belum ditetapkan. Atur terlebih dahulu di menu Paket Standar &
-              Stok.
+              Belum ditetapkan. Atur terlebih dahulu di menu Paket Standar.
             </span>
           ) : (
             <span>
@@ -186,14 +182,12 @@ export default function GroceryDistributionPage() {
 
             <div>
               <label className="block text-xs font-semibold mb-1">
-                Jumlah Paket / Jumlah Satpam Penerima (Maks:{" "}
-                {metrics.maxCompletePackagesAvailable}){" "}
+                Jumlah Paket / Jumlah Satpam Penerima{" "}
                 <span className="text-red-600">*</span>
               </label>
               <input
                 type="number"
                 min="1"
-                max={Math.max(1, metrics.maxCompletePackagesAvailable)}
                 required
                 value={packageCountStr}
                 onChange={(e) => setPackageCountStr(e.target.value)}
@@ -237,7 +231,7 @@ export default function GroceryDistributionPage() {
 
           <button
             type="submit"
-            disabled={metrics.maxCompletePackagesAvailable <= 0}
+            disabled={packageComposition.length === 0}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-dark disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
           >
             <PlusCircle className="w-4 h-4" />

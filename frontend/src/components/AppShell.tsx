@@ -189,8 +189,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       href: "/rw/paket-inventaris",
-      label: "Paket Standar & Stok",
-      shortLabel: "Inventaris",
+      label: "Paket Standar",
+      shortLabel: "Paket",
       icon: <Package className="w-4 h-4" />,
     },
     {
@@ -283,15 +283,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-base sm:text-lg text-forest tracking-tight truncate">
-                    Jelantah Berkah
-                  </span>
-                  <span className="hidden md:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sage text-forest shrink-0">
-                    Sedekah Minyak Jelantah & Sembako
+                    MinyaKu
                   </span>
                 </div>
                 <p className="text-[11px] text-ink-muted hidden sm:block truncate">
-                  Program Sosial Lingkungan RW (7 RT) • Tanpa Transaksi Uang ke
-                  Warga
+                  Platform Pengelolaan Minyak Jelantah & Program Sosial RW
                 </p>
               </div>
             </Link>
@@ -378,7 +374,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div>
                 <div className="flex items-center justify-between pb-3 border-b border-line">
                   <div>
-                    <p className="font-bold text-forest">Jelantah Berkah</p>
+                    <p className="font-bold text-forest">MinyaKu</p>
                     <p className="text-xs text-ink-muted">{roleBadgeLabel}</p>
                   </div>
                   <button

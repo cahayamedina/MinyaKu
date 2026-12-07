@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 export default function RWSuperAdminDashboardPage() {
-  const { currentUser, deposits, metrics } = useApp();
+  const { currentUser, deposits, packageComposition, metrics } = useApp();
 
   if (currentUser.role !== "SUPER_ADMIN_RW") {
     return (
@@ -148,24 +148,24 @@ export default function RWSuperAdminDashboardPage() {
         </div>
       </div>
 
-      {/* Blok 3: KPI Paket Sembako Seragam & Distribusi Satpam */}
+      {/* Blok 3: KPI Paket Sembako Standar & Distribusi Satpam */}
       <div>
         <div className="flex items-center justify-between mb-2.5">
           <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-forest">
-            3. Kesiapan Paket Sembako Standar & Distribusi Satpam
+            3. Paket Sembako Standar &amp; Distribusi Satpam
           </h2>
           <Link
             href="/rw/paket-inventaris"
             className="text-xs font-bold text-forest hover:underline flex items-center gap-1"
           >
-            Atur Komposisi & Stok <ArrowRight className="w-3.5 h-3.5" />
+            Atur Paket Standar <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <StatCard
-            label="Paket Lengkap Siap Disalurkan"
-            value={`${metrics.maxCompletePackagesAvailable} Paket`}
-            subtext="Dihitung otomatis dari stok item pembatas"
+            label="Komposisi Paket Standar Aktif"
+            value={`${packageComposition.length} Item Seragam`}
+            subtext="Berlaku seragam bagi setiap satpam penerima"
             icon={<Package className="w-5 h-5" />}
           />
           <StatCard

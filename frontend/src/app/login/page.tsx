@@ -188,7 +188,7 @@ export default function LoginPage() {
         if (!res.ok) {
           setErrorMsg(
             data.detail ||
-              "Nomor Rumah / Username atau Password/PIN tidak sesuai."
+            "Nomor Rumah / Username atau Password/PIN tidak sesuai."
           );
           if (boundAccount) {
             setCredential("");
@@ -360,11 +360,10 @@ export default function LoginPage() {
             return (
               <div
                 key={idx}
-                className={`w-4 h-4 rounded-full transition-all duration-150 ${
-                  filled
+                className={`w-4 h-4 rounded-full transition-all duration-150 ${filled
                     ? "bg-forest scale-110 shadow-sm"
                     : "bg-sage border-2 border-forest/40"
-                }`}
+                  }`}
               />
             );
           })}
@@ -441,7 +440,7 @@ export default function LoginPage() {
               <Droplets className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-forest">
-              Jelantah Berkah
+              MinyaKu
             </h1>
             <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
               Platform Pengelolaan Minyak Jelantah & Program Sosial RW
@@ -644,97 +643,57 @@ export default function LoginPage() {
                LAYAR 1B: PERTAMA KALI BUKA DI PERANGKAT (Input Nomor Rumah + Password Awal)
                ================================================================ */
             <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
-                <div>
-                  <label className="block text-xs sm:text-sm font-semibold text-ink mb-1.5">
-                    Nomor Rumah / Username
-                  </label>
-                  <div className="relative">
-                    <Home className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
-                    <input
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) => {
-                        setUsername(e.target.value);
-                        setCredential("");
-                        setErrorMsg(null);
-                      }}
-                      placeholder="Contoh: B713"
-                      className="w-full rounded-xl border border-line bg-white pl-10 pr-4 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-forest"
-                    />
-                  </div>
+              <div>
+                <label className="block text-xs sm:text-sm font-semibold text-ink mb-1.5">
+                  Nomor Rumah / Username
+                </label>
+                <div className="relative">
+                  <Home className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      setCredential("");
+                      setErrorMsg(null);
+                    }}
+                    placeholder="Contoh: B713"
+                    className="w-full rounded-xl border border-line bg-white pl-10 pr-4 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-forest"
+                  />
                 </div>
+              </div>
 
-                {/* Jika di HP (< md) dan akun yang diketik SUDAH punya PIN (is_first_login = false), tampilkan Numpad Bank Jago! */}
-                {checkedAccountStatus?.found &&
+              {/* Jika di HP (< md) dan akun yang diketik SUDAH punya PIN (is_first_login = false), tampilkan Numpad Bank Jago! */}
+              {checkedAccountStatus?.found &&
                 checkedAccountStatus.is_first_login === false &&
                 checkedAccountStatus.role !== "SUPER_ADMIN_RW" ? (
-                  <>
-                    {renderBankJagoMobilePad(
-                      credential,
-                      handleMobileLoginDigit,
-                      handleMobileLoginBackspace,
-                      "Masukkan 6 digit PIN Anda"
-                    )}
-                    <div className="hidden md:block space-y-4">
-                      <div>
-                        <label className="block text-sm font-semibold text-ink mb-1.5">
-                          PIN 6 Digit Anda
-                        </label>
-                        <div className="relative">
-                          <Lock className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
-                          <input
-                            type={showCredential ? "text" : "password"}
-                            inputMode="numeric"
-                            maxLength={6}
-                            required
-                            value={credential}
-                            onChange={(e) =>
-                              setCredential(
-                                e.target.value.replace(/\D/g, "").slice(0, 6)
-                              )
-                            }
-                            placeholder="Masukkan 6 digit PIN"
-                            className="w-full rounded-xl border border-line bg-white pl-10 pr-10 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowCredential((prev) => !prev)}
-                            className="absolute right-3 top-2.5 text-ink-muted hover:text-ink"
-                            tabIndex={-1}
-                          >
-                            {showCredential ? (
-                              <EyeOff className="w-4 h-4" />
-                            ) : (
-                              <Eye className="w-4 h-4" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full py-3 rounded-xl bg-forest hover:bg-forest-dark text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-60"
-                      >
-                        <UserCheck className="w-4 h-4" />
-                        {submitting ? "Memproses..." : "Masuk"}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
+                <>
+                  {renderBankJagoMobilePad(
+                    credential,
+                    handleMobileLoginDigit,
+                    handleMobileLoginBackspace,
+                    "Masukkan 6 digit PIN Anda"
+                  )}
+                  <div className="hidden md:block space-y-4">
                     <div>
-                      <label className="block text-xs sm:text-sm font-semibold text-ink mb-1.5">
-                        Password / PIN
+                      <label className="block text-sm font-semibold text-ink mb-1.5">
+                        PIN 6 Digit Anda
                       </label>
                       <div className="relative">
                         <Lock className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
                         <input
                           type={showCredential ? "text" : "password"}
+                          inputMode="numeric"
+                          maxLength={6}
                           required
                           value={credential}
-                          onChange={(e) => setCredential(e.target.value)}
-                          placeholder="Masukkan Nama Depan KK atau PIN"
+                          onChange={(e) =>
+                            setCredential(
+                              e.target.value.replace(/\D/g, "").slice(0, 6)
+                            )
+                          }
+                          placeholder="Masukkan 6 digit PIN"
                           className="w-full rounded-xl border border-line bg-white pl-10 pr-10 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                         />
                         <button
@@ -742,7 +701,6 @@ export default function LoginPage() {
                           onClick={() => setShowCredential((prev) => !prev)}
                           className="absolute right-3 top-2.5 text-ink-muted hover:text-ink"
                           tabIndex={-1}
-                          aria-label="Tampilkan atau sembunyikan Password"
                         >
                           {showCredential ? (
                             <EyeOff className="w-4 h-4" />
@@ -751,13 +709,7 @@ export default function LoginPage() {
                           )}
                         </button>
                       </div>
-                      <p className="text-[11px] text-ink-muted mt-1.5 leading-relaxed">
-                        Pengguna baru: masukkan{" "}
-                        <strong>Nama Depan Kepala Keluarga</strong> untuk lanjut
-                        membuat PIN 6 digit.
-                      </p>
                     </div>
-
                     <button
                       type="submit"
                       disabled={submitting}
@@ -766,8 +718,55 @@ export default function LoginPage() {
                       <UserCheck className="w-4 h-4" />
                       {submitting ? "Memproses..." : "Masuk"}
                     </button>
-                  </>
-                )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs sm:text-sm font-semibold text-ink mb-1.5">
+                      Password / PIN
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
+                      <input
+                        type={showCredential ? "text" : "password"}
+                        required
+                        value={credential}
+                        onChange={(e) => setCredential(e.target.value)}
+                        placeholder="Masukkan Nama Depan KK atau PIN"
+                        className="w-full rounded-xl border border-line bg-white pl-10 pr-10 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredential((prev) => !prev)}
+                        className="absolute right-3 top-2.5 text-ink-muted hover:text-ink"
+                        tabIndex={-1}
+                        aria-label="Tampilkan atau sembunyikan Password"
+                      >
+                        {showCredential ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-ink-muted mt-1.5 leading-relaxed">
+                      Pengguna baru: masukkan{" "}
+                      <strong>Nama Depan Kepala Keluarga</strong> untuk lanjut
+                      membuat PIN 6 digit.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3 rounded-xl bg-forest hover:bg-forest-dark text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-60"
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    {submitting ? "Memproses..." : "Masuk"}
+                  </button>
+                </>
+              )}
             </form>
           )}
 

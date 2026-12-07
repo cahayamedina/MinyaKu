@@ -15,7 +15,7 @@ from routers.leaderboard_router import router as leaderboard_router
 from routers.user_router import router as user_router
 
 app = FastAPI(
-    title="MinyaKu (Jelantah Berkah) API",
+    title="MinyaKu API",
     description="Backend API Modular (Autentikasi JWT & Manajemen Akun) terhubung ke Supabase",
     version="1.0.0",
 )

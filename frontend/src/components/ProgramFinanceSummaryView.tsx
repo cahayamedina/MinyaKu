@@ -26,7 +26,7 @@ export function ProgramFinanceSummaryView({
 }: {
   viewerRoleLabel: string;
 }) {
-  const { financeTransactions, metrics } = useApp();
+  const { financeTransactions, packageComposition, metrics } = useApp();
   const [periodFilter, setPeriodFilter] = useState<string>("SEMUA");
 
   const filteredTx = useMemo(() => {
@@ -231,9 +231,9 @@ export function ProgramFinanceSummaryView({
               </p>
             </div>
             <div className="p-3 rounded-xl bg-cream/60 border border-line">
-              <p className="text-xs text-ink-muted">Paket Siap Disalurkan</p>
+              <p className="text-xs text-ink-muted">Komposisi Paket Standar</p>
               <p className="text-base font-bold text-forest mt-0.5">
-                {metrics.maxCompletePackagesAvailable} Paket Lengkap
+                {packageComposition.length} Item Seragam
               </p>
             </div>
           </div>

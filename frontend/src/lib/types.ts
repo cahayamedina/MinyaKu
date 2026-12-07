@@ -149,7 +149,7 @@ export interface GroceryPurchase {
   supplierName: string;
   items: GroceryPurchaseItem[];
   totalTransactionRp: number;
-  receivedConfirmed: boolean;
+  receivedConfirmed?: boolean;
   proofFileName: string;
   notes?: string;
   recordedBy: string;
@@ -167,16 +167,6 @@ export interface PackageCompositionHistory {
   updatedBy: string;
   note: string;
   items: PackageCompositionItem[];
-}
-
-export interface GroceryInventoryAdjustment {
-  id: string;
-  date: string;
-  itemName: string;
-  unit: string;
-  deltaQuantity: number;
-  reason: string;
-  recordedBy: string;
 }
 
 export interface GroceryDistribution {

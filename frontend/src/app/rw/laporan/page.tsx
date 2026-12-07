@@ -17,7 +17,6 @@ type ReportTab =
   | "SERAH_TERIMA_DINAS"
   | "DANA_PROGRAM"
   | "PEMBELIAN_SEMBAKO"
-  | "INVENTARIS_SEMBAKO"
   | "DISTRIBUSI_PAKET";
 
 export default function ReportsPage() {
@@ -27,7 +26,6 @@ export default function ReportsPage() {
     handovers,
     financeTransactions,
     purchases,
-    metrics,
     distributions,
   } = useApp();
 
@@ -137,7 +135,6 @@ export default function ReportsPage() {
           "Tanggal",
           "Pemasok",
           "Total (Rp)",
-          "Status Diterima",
           "Nota",
         ],
         ...purchases.map((p) => [
@@ -145,31 +142,10 @@ export default function ReportsPage() {
           p.purchaseDate,
           p.supplierName,
           String(p.totalTransactionRp),
-          p.receivedConfirmed ? "Sudah Diterima" : "Belum Diterima",
           p.proofFileName,
         ]),
       ];
       downloadCsv("laporan_pembelian_sembako.csv", rows);
-    } else if (activeReport === "INVENTARIS_SEMBAKO") {
-      const rows = [
-        [
-          "Nama Barang",
-          "Satuan",
-          "Dibeli Terkonfirmasi",
-          "Didistribusikan",
-          "Stok Tersedia",
-          "Kebutuhan / Paket",
-        ],
-        ...metrics.inventorySummary.map((i) => [
-          i.itemName,
-          i.unit,
-          String(i.totalPurchasedConfirmed),
-          String(i.totalDistributed),
-          String(i.availableStock),
-          String(i.requiredPerPackage),
-        ]),
-      ];
-      downloadCsv("laporan_inventaris_sembako.csv", rows);
     } else {
       const rows = [
         [
@@ -198,8 +174,7 @@ export default function ReportsPage() {
     { id: "SERAH_TERIMA_DINAS", label: "2. Penyerahan ke Dinas" },
     { id: "DANA_PROGRAM", label: "3. Dana Masuk & Pengeluaran" },
     { id: "PEMBELIAN_SEMBAKO", label: "4. Pembelian Sembako" },
-    { id: "INVENTARIS_SEMBAKO", label: "5. Inventaris Sembako" },
-    { id: "DISTRIBUSI_PAKET", label: "6. Distribusi Paket Satpam" },
+    { id: "DISTRIBUSI_PAKET", label: "5. Distribusi Paket Satpam" },
   ];
 
   return (
@@ -207,10 +182,10 @@ export default function ReportsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-forest">
-            Pusat Laporan Terpisah & Ekspor Data (FR-14)
+            Pusat Laporan Terpisah &amp; Ekspor Data (FR-14)
           </h1>
           <p className="text-xs sm:text-sm text-ink-muted mt-1">
-            Enam jenis laporan operasional dan keuangan terpisah yang dapat
+            Lima jenis laporan operasional dan keuangan terpisah yang dapat
             ditelusuri dan diekspor ke CSV/Spreadsheet.
           </p>
         </div>
@@ -390,39 +365,6 @@ export default function ReportsPage() {
                     </td>
                     <td className="py-3 px-4 font-bold text-forest">
                       {formatRp(p.totalTransactionRp)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {activeReport === "INVENTARIS_SEMBAKO" && (
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="bg-cream/70 border-b border-line text-[11px] uppercase font-bold text-ink-muted">
-                  <th className="py-3 px-4">Barang</th>
-                  <th className="py-3 px-4">Masuk (Terkonfirmasi)</th>
-                  <th className="py-3 px-4">Keluar (Distribusi)</th>
-                  <th className="py-3 px-4">Stok Tersedia</th>
-                  <th className="py-3 px-4">Kebutuhan / Paket</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {metrics.inventorySummary.map((i) => (
-                  <tr key={`${i.itemName}-${i.unit}`}>
-                    <td className="py-3 px-4 font-bold">{i.itemName}</td>
-                    <td className="py-3 px-4">
-                      {i.totalPurchasedConfirmed} {i.unit}
-                    </td>
-                    <td className="py-3 px-4">
-                      {i.totalDistributed} {i.unit}
-                    </td>
-                    <td className="py-3 px-4 font-bold text-forest">
-                      {i.availableStock} {i.unit}
-                    </td>
-                    <td className="py-3 px-4">
-                      {i.requiredPerPackage} {i.unit}
                     </td>
                   </tr>
                 ))}

@@ -4,14 +4,12 @@ import React, { useState } from "react";
 import { useApp } from "@/context/AppContext";
 import {
   Card,
-  EmptyState,
   RoleDeniedBanner,
   StatCard,
   formatRp,
 } from "@/components/ui";
 import { PackageCompositionItem } from "@/lib/types";
 import {
-  AlertCircle,
   CheckCircle2,
   History,
   Package,
@@ -82,22 +80,22 @@ export default function StandardPackageAndInventoryPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-forest">
-          Paket Sembako Standar & Inventaris (FR-11)
+          Paket Sembako Standar (FR-11)
         </h1>
         <p className="text-xs sm:text-sm text-ink-muted mt-1">
           Satu komposisi paket standar berlaku seragam bagi setiap satpam
-          penerima (Aturan Bisnis #10). Sistem menghitung paket lengkap maksimum
-          dari item pembatas (Bab 9.3).
+          penerima (Aturan Bisnis #10 &amp; Bab 9.3). Aplikasi tidak mengelola
+          pencatatan stok atau inventaris sembako per item.
         </p>
       </div>
 
-      {/* Ringkasan Ketersediaan Paket Lengkap */}
+      {/* Ringkasan Paket Sembako Standar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <StatCard
           highlight
-          label="Jumlah Paket Lengkap Siap Disiapkan"
-          value={`${metrics.maxCompletePackagesAvailable} Paket`}
-          subtext="Ditentukan oleh stok item yang paling membatasi"
+          label="Item dalam Paket Standar"
+          value={`${packageComposition.length} Item`}
+          subtext="Komposisi seragam bagi setiap satpam penerima"
           icon={<Package className="w-5 h-5" />}
         />
         <StatCard
@@ -108,7 +106,7 @@ export default function StandardPackageAndInventoryPage() {
         <StatCard
           label="Total Paket Telah Didistribusikan"
           value={`${metrics.totalPackagesDistributed} Paket`}
-          subtext="Stok historis tetap terlacak"
+          subtext="Catatan distribusi historis tetap terlacak"
         />
       </div>
 
@@ -118,100 +116,6 @@ export default function StandardPackageAndInventoryPage() {
           {feedback}
         </div>
       )}
-
-      {/* Tabel Inventaris Sembako & Deteksi Item Pembatas */}
-      <Card className="p-0 overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-line">
-          <h2 className="text-sm sm:text-base font-bold text-forest">
-            Stok Inventaris Sembako & Kalkulasi Paket Lengkap
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Menampilkan stok tersedia, kebutuhan per paket standar, dan penanda
-            item yang tidak cukup untuk memenuhi 1 paket tambahan (FR-11).
-          </p>
-        </div>
-
-        {metrics.inventorySummary.length === 0 ? (
-          <div className="p-6">
-            <EmptyState
-              title="Inventaris Sembako Masih Kosong"
-              description="Tetapkan komposisi paket standar di bawah dan catat pembelian sembako yang telah diterima."
-            />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-cream/70 border-b border-line text-[11px] uppercase tracking-wider font-bold text-ink-muted">
-                  <th className="py-3 px-4">Nama Barang</th>
-                  <th className="py-3 px-4">Dibeli (Terkonfirmasi)</th>
-                  <th className="py-3 px-4">Didistribusikan</th>
-                  <th className="py-3 px-4">Stok Tersedia</th>
-                  <th className="py-3 px-4">Kebutuhan / Paket</th>
-                  <th className="py-3 px-4">Maks Paket dari Item Ini</th>
-                  <th className="py-3 px-4">Status Kecukupan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line text-xs sm:text-sm">
-                {metrics.inventorySummary.map((item) => {
-                  const insufficientForNextPackage =
-                    item.requiredPerPackage > 0 &&
-                    item.availableStock <
-                      (metrics.maxCompletePackagesAvailable + 1) *
-                        item.requiredPerPackage;
-
-                  return (
-                    <tr key={`${item.itemName}-${item.unit}`}>
-                      <td className="py-3.5 px-4 font-bold text-ink">
-                        {item.itemName}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {item.totalPurchasedConfirmed} {item.unit}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {item.totalDistributed} {item.unit}
-                      </td>
-                      <td className="py-3.5 px-4 font-bold text-forest">
-                        {item.availableStock} {item.unit}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {item.requiredPerPackage > 0 ? (
-                          <span className="font-semibold">
-                            {item.requiredPerPackage} {item.unit} / paket
-                          </span>
-                        ) : (
-                          <span className="text-ink-muted">
-                            Di luar paket standar
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 font-bold">
-                        {item.maxPackagesFromThisItem !== null
-                          ? `${item.maxPackagesFromThisItem} Paket`
-                          : "-"}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {item.isLimiting || insufficientForNextPackage ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            Item Pembatas (Kurang untuk paket ke-
-                            {metrics.maxCompletePackagesAvailable + 1})
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sage text-forest text-xs font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Stok Mencukupi
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
 
       {/* Form Pengaturan 1 Komposisi Paket Sembako Standar */}
       <Card>

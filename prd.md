@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD)
 
-## Jelantah Berkah --- Platform Sedekah Minyak Jelantah dan Program Sembako
+## MinyaKu --- Platform Pengelolaan Minyak Jelantah dan Program Sosial RW
 
 **Status:** Draft untuk desain UI/UX dan perencanaan pengembangan\
 
@@ -14,7 +14,7 @@
 
 ## 1. Ringkasan Produk
 
-Jelantah Berkah adalah aplikasi web untuk mengelola pengumpulan minyak
+MinyaKu adalah aplikasi web untuk mengelola pengumpulan minyak
 
 jelantah sebagai sedekah warga, pencatatan volume minyak di tingkat RT,
 
@@ -235,9 +235,7 @@ catatan penyerahan minyak kepada dinas. - Mencatat dana yang diterima. -
 
 Mengelola transaksi dana program. - Mencatat pembelian sembako dan bukti
 
-transaksi. - Mengatur komposisi paket sembako standar. - Memantau
-
-inventaris sembako dan ketersediaan paket lengkap. - Mencatat distribusi
+transaksi. - Mengatur komposisi paket sembako standar. - Mencatat distribusi
 
 paket kepada satpam. - Mengelola akun warga dan Admin RT. - Melihat dan
 
@@ -275,8 +273,6 @@ mengekspor laporan.
 
 -   Definisi paket sembako standar.
 
--   Inventaris sembako dan jumlah paket lengkap yang dapat disiapkan.
-
 -   Pencatatan distribusi paket.
 
 -   Manajemen akun dan laporan dasar.
@@ -302,6 +298,8 @@ mengekspor laporan.
 -   Pembagian uang tunai kepada satpam.
 
 -   Paket sembako dengan komposisi berbeda per penerima.
+
+-   Manajemen stok atau inventaris sembako per item (termasuk perhitungan otomatis sisa stok barang sembako).
 
 -   Marketplace atau penjualan langsung kepada warga.
 
@@ -510,7 +508,7 @@ Setoran berstatus "Menunggu konfirmasi" atau "Perlu diperiksa" tidak dihitung se
 
 -   Menampilkan saldo dana program tercatat.
 
--   Menampilkan jumlah paket yang disiapkan dan didistribusikan.
+-   Menampilkan jumlah paket yang telah didistribusikan.
 
 -   Menampilkan perbandingan pengumpulan antar-RT dan tren periode.
 
@@ -578,11 +576,7 @@ Nama barang. - Kuantitas dan satuan. - Harga satuan. - Total per item. -
 
 Total transaksi. - Nota atau foto bukti. - Catatan.
 
-Sistem harus memperbarui inventaris berdasarkan barang yang benar-benar
-
-dicatat sebagai diterima. Pembelian yang belum dikonfirmasi tidak boleh
-
-otomatis dianggap sebagai stok tersedia.
+Setiap pembelian sembako yang dicatat otomatis tercatat sebagai pengeluaran pada Dana Program dan dapat ditelusuri melalui riwayat transaksi serta nota bukti. Aplikasi tidak mengelola pencatatan stok atau inventaris sembako per item.
 
 ### FR-11 --- Paket sembako standar
 
@@ -591,14 +585,6 @@ otomatis dianggap sebagai stok tersedia.
 -   Komposisi berlaku sama bagi setiap penerima.
 
 -   Setiap item memiliki kuantitas per paket dan satuan.
-
--   Sistem menghitung jumlah paket lengkap maksimum berdasarkan
-
-    inventaris yang tersedia.
-
--   Sistem menandai item yang tidak cukup untuk memenuhi satu paket
-
-    tambahan.
 
 -   Estimasi biaya per paket dihitung dari harga pembelian yang tercatat
 
@@ -616,15 +602,7 @@ Jumlah paket. - Penerima atau daftar penerima sesuai kebijakan
 
 pencatatan. - Bukti foto/dokumen bila tersedia. - Catatan.
 
-Validasi: - Jumlah paket yang didistribusikan tidak boleh melebihi paket
-
-lengkap yang tersedia. - Stok setiap item dikurangi sesuai komposisi
-
-standar dan jumlah paket. - Sistem menampilkan total paket disiapkan,
-
-didistribusikan, dan tersisa. - Data historis distribusi harus tetap
-
-dapat ditelusuri.
+Ketentuan: - Jumlah paket yang didistribusikan harus lebih dari 0 dan menggunakan komposisi paket standar yang aktif saat distribusi dicatat. - Sistem menyimpan snapshot komposisi paket standar pada setiap catatan distribusi. - Sistem menampilkan total paket yang telah didistribusikan beserta riwayat penyaluran kepada satpam. - Data historis distribusi harus tetap dapat ditelusuri tanpa validasi atau pengurangan stok inventaris per item.
 
 ### FR-13 --- Manajemen pengguna
 
@@ -644,7 +622,7 @@ Sediakan laporan terpisah untuk: - Pengumpulan per RT dan periode. -
 
 Penyerahan minyak ke dinas. - Dana masuk dan pengeluaran program. -
 
-Pembelian sembako. - Inventaris sembako. - Distribusi paket.
+Pembelian sembako. - Distribusi paket.
 
 Laporan harus memiliki filter dan dapat diekspor bila fitur ekspor
 
@@ -725,17 +703,15 @@ perbedaan sebagai penjualan.
 
 -   Dana yang belum diterima tidak boleh dihitung sebagai dana masuk.
 
-### 9.3 Inventaris dan paket
+### 9.3 Paket sembako standar dan distribusi
 
--   Stok dikelola per item dan satuan.
+-   Aplikasi tidak mengelola pencatatan stok atau inventaris sembako per item.
 
--   Ketersediaan paket lengkap ditentukan oleh item yang paling
+-   Setiap paket sembako mengikuti satu komposisi standar yang ditetapkan Super Admin RW agar seragam bagi setiap satpam penerima.
 
-    membatasi jumlah paket.
+-   Setiap catatan distribusi menyimpan snapshot komposisi paket standar pada saat penyaluran sehingga riwayat historis tidak berubah ketika komposisi diperbarui.
 
--   Distribusi mengurangi stok sesuai kuantitas per paket.
-
--   Sistem perlu menangani pembatalan atau koreksi dengan jejak audit.
+-   Sistem perlu menangani pembatalan atau koreksi catatan pembelian dan distribusi dengan jejak audit.
 
 ## 10. Persyaratan UI/UX
 
@@ -899,7 +875,7 @@ bisnis.
 
 -   Grocery Purchase Management
 
--   Standard Grocery Package and Inventory
+-   Standard Grocery Package
 
 -   Grocery Distribution
 
@@ -941,7 +917,7 @@ Produk atau prototipe dianggap sesuai dengan PRD apabila:
 
 -   [ ] Paket sembako memiliki satu komposisi standar.
 
--   [ ] Distribusi tidak melebihi stok paket lengkap yang tersedia.
+-   [ ] Setiap catatan distribusi menyimpan jumlah paket, komposisi paket standar saat disalurkan, dan bukti pendukung (tanpa fitur stok inventaris sembako).
 
 -   [ ] Warga dapat melihat total kontribusi dari setoran terverifikasi.
 
@@ -981,7 +957,7 @@ Hal berikut tidak boleh diasumsikan sebagai fakta sebelum dikonfirmasi
 
 oleh pengelola:
 
--   Nama final aplikasi dan logo.
+-   Logo final aplikasi (nama aplikasi telah ditetapkan: MinyaKu).
 
 -   Alamat pasti setiap titik pengumpulan RT.
 

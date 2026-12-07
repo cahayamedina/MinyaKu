@@ -31,18 +31,6 @@ import {
   ILLUSTRATIVE_STOCK_ADJUSTMENTS,
 } from "@/lib/mockData";
 
-export interface InventoryItemSummary {
-  itemName: string;
-  unit: string;
-  totalPurchasedConfirmed: number;
-  totalDistributed: number;
-  availableStock: number;
-  avgUnitPriceRp: number;
-  requiredPerPackage: number;
-  maxPackagesFromThisItem: number | null;
-  isLimiting: boolean;
-}
-
 interface AppContextValue {
   currentUser: UserAccount;
   jwtToken: string | null;
@@ -74,8 +62,6 @@ interface AppContextValue {
     totalFundsReceivedRp: number;
     totalProgramExpensesRp: number;
     recordedFundBalanceRp: number;
-    inventorySummary: InventoryItemSummary[];
-    maxCompletePackagesAvailable: number;
     totalPackagesDistributed: number;
     estimatedCostPerPackageRp: number;
   };
@@ -179,14 +165,10 @@ interface AppContextValue {
       unit: string;
       unitPriceRp: number;
     }[];
-    receivedConfirmed: boolean;
+    receivedConfirmed?: boolean;
     proofFileName: string;
     notes?: string;
   }) => { ok: boolean; message: string };
-
-  confirmGroceryPurchaseReceived: (
-    purchaseId: string
-  ) => { ok: boolean; message: string };
 
   updateStandardPackageComposition: (
     items: PackageCompositionItem[],
@@ -429,125 +411,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const recordedFundBalanceRp =
       totalFundsReceivedRp - totalProgramExpensesRp;
 
-    const itemMap = new Map<
+    const priceMap = new Map<
       string,
-      {
-        itemName: string;
-        unit: string;
-        purchasedQty: number;
-        totalSpentRp: number;
-        distributedQty: number;
-      }
+      { purchasedQty: number; totalSpentRp: number }
     >();
 
-    packageComposition.forEach((comp) => {
-      const key = `${comp.itemName.toLowerCase()}__${comp.unit.toLowerCase()}`;
-      if (!itemMap.has(key)) {
-        itemMap.set(key, {
-          itemName: comp.itemName,
-          unit: comp.unit,
+    purchases.forEach((p) => {
+      p.items.forEach((it) => {
+        const key = `${it.itemName.toLowerCase()}__${it.unit.toLowerCase()}`;
+        const existing = priceMap.get(key) || {
           purchasedQty: 0,
           totalSpentRp: 0,
-          distributedQty: 0,
-        });
-      }
-    });
-
-    purchases
-      .filter((p) => p.receivedConfirmed)
-      .forEach((p) => {
-        p.items.forEach((it) => {
-          const key = `${it.itemName.toLowerCase()}__${it.unit.toLowerCase()}`;
-          const existing = itemMap.get(key) || {
-            itemName: it.itemName,
-            unit: it.unit,
-            purchasedQty: 0,
-            totalSpentRp: 0,
-            distributedQty: 0,
-          };
-          existing.purchasedQty += it.quantity;
-          existing.totalSpentRp += it.totalPriceRp;
-          itemMap.set(key, existing);
-        });
-      });
-
-    distributions.forEach((dist) => {
-      dist.compositionSnapshot.forEach((comp) => {
-        const key = `${comp.itemName.toLowerCase()}__${comp.unit.toLowerCase()}`;
-        const existing = itemMap.get(key) || {
-          itemName: comp.itemName,
-          unit: comp.unit,
-          purchasedQty: 0,
-          totalSpentRp: 0,
-          distributedQty: 0,
         };
-        existing.distributedQty += comp.quantityPerPackage * dist.packageCount;
-        itemMap.set(key, existing);
+        existing.purchasedQty += it.quantity;
+        existing.totalSpentRp += it.totalPriceRp;
+        priceMap.set(key, existing);
       });
     });
-
-    const rawInventory: InventoryItemSummary[] = Array.from(
-      itemMap.values()
-    ).map((entry) => {
-      const compItem = packageComposition.find(
-        (c) =>
-          c.itemName.toLowerCase() === entry.itemName.toLowerCase() &&
-          c.unit.toLowerCase() === entry.unit.toLowerCase()
-      );
-      const availableStock = Math.max(
-        0,
-        Number((entry.purchasedQty - entry.distributedQty).toFixed(2))
-      );
-      const requiredPerPackage = compItem ? compItem.quantityPerPackage : 0;
-      const maxPackagesFromThisItem =
-        requiredPerPackage > 0
-          ? Math.floor(availableStock / requiredPerPackage)
-          : null;
-      const avgUnitPriceRp =
-        entry.purchasedQty > 0
-          ? Math.round(entry.totalSpentRp / entry.purchasedQty)
-          : 0;
-
-      return {
-        itemName: entry.itemName,
-        unit: entry.unit,
-        totalPurchasedConfirmed: entry.purchasedQty,
-        totalDistributed: entry.distributedQty,
-        availableStock,
-        avgUnitPriceRp,
-        requiredPerPackage,
-        maxPackagesFromThisItem,
-        isLimiting: false,
-      };
-    });
-
-    const compositionItemsSummary = rawInventory.filter(
-      (i) => i.requiredPerPackage > 0
-    );
-
-    const maxCompletePackagesAvailable =
-      packageComposition.length === 0 || compositionItemsSummary.length === 0
-        ? 0
-        : Math.min(
-            ...compositionItemsSummary.map(
-              (i) => i.maxPackagesFromThisItem ?? 0
-            )
-          );
-
-    const inventorySummary = rawInventory.map((item) => ({
-      ...item,
-      isLimiting:
-        item.requiredPerPackage > 0 &&
-        item.maxPackagesFromThisItem === maxCompletePackagesAvailable,
-    }));
 
     const estimatedCostPerPackageRp = packageComposition.reduce((acc, comp) => {
-      const summary = inventorySummary.find(
-        (i) =>
-          i.itemName.toLowerCase() === comp.itemName.toLowerCase() &&
-          i.unit.toLowerCase() === comp.unit.toLowerCase()
-      );
-      return acc + (summary ? summary.avgUnitPriceRp * comp.quantityPerPackage : 0);
+      const key = `${comp.itemName.toLowerCase()}__${comp.unit.toLowerCase()}`;
+      const stats = priceMap.get(key);
+      if (!stats || stats.purchasedQty <= 0) return acc;
+      const avgUnitPriceRp = Math.round(stats.totalSpentRp / stats.purchasedQty);
+      return acc + avgUnitPriceRp * comp.quantityPerPackage;
     }, 0);
 
     const totalPackagesDistributed = distributions.reduce(
@@ -563,8 +450,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       totalFundsReceivedRp,
       totalProgramExpensesRp,
       recordedFundBalanceRp,
-      inventorySummary,
-      maxCompletePackagesAvailable,
       totalPackagesDistributed,
       estimatedCostPerPackageRp,
     };
@@ -1341,7 +1226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       supplierName: input.supplierName.trim() || "Pemasok Tidak Dicantumkan",
       items: mappedItems,
       totalTransactionRp,
-      receivedConfirmed: input.receivedConfirmed,
+      receivedConfirmed: input.receivedConfirmed ?? true,
       proofFileName: input.proofFileName.trim(),
       notes: input.notes?.trim() || undefined,
       recordedBy: currentUser.name,
@@ -1365,11 +1250,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     appendAudit(
       "Mencatat pembelian sembako",
       newPurchase.id,
-      `Total Rp ${totalTransactionRp.toLocaleString("id-ID")} (${
-        input.receivedConfirmed
-          ? "Barang sudah diterima masuk stok"
-          : "Menunggu konfirmasi barang diterima"
-      })`
+      `Total Rp ${totalTransactionRp.toLocaleString("id-ID")} (Tercatat sebagai pengeluaran Dana Program)`
     );
 
     return {
@@ -1377,27 +1258,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       message: `Pembelian ${newPurchase.id} berhasil disimpan.`,
     };
   };
-
-  const confirmGroceryPurchaseReceived: AppContextValue["confirmGroceryPurchaseReceived"] =
-    (purchaseId) => {
-      if (currentUser.role !== "SUPER_ADMIN_RW") {
-        return { ok: false, message: "Akses ditolak." };
-      }
-      setPurchases((prev) =>
-        prev.map((p) =>
-          p.id === purchaseId ? { ...p, receivedConfirmed: true } : p
-        )
-      );
-      appendAudit(
-        "Konfirmasi penerimaan fisik barang sembako",
-        purchaseId,
-        "Barang telah diterima dan masuk ke inventaris tersedia"
-      );
-      return {
-        ok: true,
-        message: `Barang pada pembelian ${purchaseId} telah dikonfirmasi masuk ke stok inventaris.`,
-      };
-    };
 
   const updateStandardPackageComposition: AppContextValue["updateStandardPackageComposition"] =
     (items, note) => {
@@ -1451,12 +1311,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (input.packageCount <= 0) {
         return { ok: false, message: "Jumlah paket harus minimal 1 paket." };
-      }
-      if (input.packageCount > metrics.maxCompletePackagesAvailable) {
-        return {
-          ok: false,
-          message: `Jumlah distribusi (${input.packageCount} paket) melebihi paket lengkap tersedia (${metrics.maxCompletePackagesAvailable} paket).`,
-        };
       }
       if (!input.proofFileName.trim()) {
         return {
@@ -1600,7 +1454,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         recordStockAdjustment,
         recordManualFinanceTransaction,
         recordGroceryPurchase,
-        confirmGroceryPurchaseReceived,
         updateStandardPackageComposition,
         recordGroceryDistribution,
         upsertUserAccount,

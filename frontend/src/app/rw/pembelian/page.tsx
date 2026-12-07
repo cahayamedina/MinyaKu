@@ -12,7 +12,6 @@ import {
 } from "@/components/ui";
 import {
   CheckCircle2,
-  Clock,
   FileImage,
   Plus,
   ShoppingBag,
@@ -32,14 +31,12 @@ export default function GroceryPurchaseManagementPage() {
     purchases,
     metrics,
     recordGroceryPurchase,
-    confirmGroceryPurchaseReceived,
   } = useApp();
 
   const [purchaseDate, setPurchaseDate] = useState(
     new Date().toISOString().slice(0, 10)
   );
   const [supplierName, setSupplierName] = useState("");
-  const [receivedConfirmed, setReceivedConfirmed] = useState(true);
   const [proofFileName, setProofFileName] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<DraftItem[]>([
@@ -116,7 +113,6 @@ export default function GroceryPurchaseManagementPage() {
       purchaseDate,
       supplierName,
       items: parsedItems,
-      receivedConfirmed,
       proofFileName,
       notes,
     });
@@ -141,9 +137,9 @@ export default function GroceryPurchaseManagementPage() {
           Manajemen Pembelian Sembako (FR-10)
         </h1>
         <p className="text-xs sm:text-sm text-ink-muted mt-1">
-          Catat pembelian sembako multi-item beserta foto nota bukti. Inventaris
-          hanya diperbarui dari barang yang benar-benar dikonfirmasi telah
-          diterima (FR-10).
+          Catat pembelian sembako multi-item beserta foto nota bukti. Setiap
+          pembelian otomatis tercatat sebagai pengeluaran pada Dana Program
+          (FR-10 &amp; Bab 9.3).
         </p>
       </div>
 
@@ -157,9 +153,7 @@ export default function GroceryPurchaseManagementPage() {
         <StatCard
           label="Total Transaksi Pembelian"
           value={`${purchases.length} Transaksi`}
-          subtext={`${
-            purchases.filter((p) => p.receivedConfirmed).length
-          } sudah dikonfirmasi masuk stok`}
+          subtext="Otomatis tercatat di pengeluaran Dana Program"
           icon={<ShoppingBag className="w-5 h-5" />}
         />
         <StatCard
@@ -190,7 +184,7 @@ export default function GroceryPurchaseManagementPage() {
           Catat Pembelian Sembako Baru
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold mb-1">
                 Tanggal Pembelian <span className="text-red-600">*</span>
@@ -214,25 +208,6 @@ export default function GroceryPurchaseManagementPage() {
                 onChange={(e) => setSupplierName(e.target.value)}
                 className="w-full rounded-xl border border-line px-3.5 py-2 text-sm"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Status Penerimaan Fisik Barang (FR-10)
-              </label>
-              <select
-                value={receivedConfirmed ? "YA" : "BELUM"}
-                onChange={(e) =>
-                  setReceivedConfirmed(e.target.value === "YA")
-                }
-                className="w-full rounded-xl border border-line px-3.5 py-2 text-sm bg-white font-medium"
-              >
-                <option value="YA">
-                  Barang Sudah Diterima (Langsung Tambah Stok)
-                </option>
-                <option value="BELUM">
-                  Belum Diterima Fisik (Jangan Tambah Stok Dulu)
-                </option>
-              </select>
             </div>
           </div>
 
@@ -411,17 +386,10 @@ export default function GroceryPurchaseManagementPage() {
                       <span className="text-xs text-ink-muted">
                         • {p.purchaseDate} • {p.supplierName}
                       </span>
-                      {p.receivedConfirmed ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sage text-forest text-xs font-bold">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Diterima (Masuk Stok)
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
-                          <Clock className="w-3.5 h-3.5" />
-                          Belum Dikonfirmasi Diterima
-                        </span>
-                      )}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sage text-forest text-xs font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Tercatat di Dana Program
+                      </span>
                     </div>
                     <p className="text-xs text-forest font-medium mt-1 flex items-center gap-1">
                       <FileImage className="w-3.5 h-3.5" />
@@ -436,15 +404,6 @@ export default function GroceryPurchaseManagementPage() {
                         {formatRp(p.totalTransactionRp)}
                       </p>
                     </div>
-                    {!p.receivedConfirmed && (
-                      <button
-                        type="button"
-                        onClick={() => confirmGroceryPurchaseReceived(p.id)}
-                        className="px-3 py-1.5 rounded-lg bg-forest text-white text-xs font-semibold"
-                      >
-                        Konfirmasi Barang Diterima
-                      </button>
-                    )}
                   </div>
                 </div>
 
