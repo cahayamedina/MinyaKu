@@ -203,6 +203,7 @@ Tidak boleh:
 - Melihat data pribadi atau riwayat lengkap warga lain.
 - Melihat data keuangan program internal.
 - Menerima tampilan saldo atau pembayaran dari setoran minyak.
+- Melihat leaderboard pengumpulan minyak antar-RT (khusus Admin RT dan Super Admin RW).
 ### 5.2 Admin RT
 
 Jumlah: 7 akun, satu akun untuk masing-masing RT.
@@ -217,6 +218,7 @@ Hak akses:
 - Mengonfirmasi identitas warga dan volume aktual dalam liter.
 - Menyetujui dan memverifikasi setoran, atau menandainya perlu diperiksa dengan alasan/catatan.
 - Melihat rekap pengumpulan RT.
+- Melihat leaderboard pengumpulan minyak antar-RT (RT 01 s/d RT 07) berupa total liter dan partisipasi per RT tanpa mengakses rincian transaksi pribadi RT lain.
 Admin RT tidak perlu dan tidak memiliki kewajiban mengunggah foto bukti penyetoran. Foto bukti setoran berasal dari unggahan warga.
 
 Tidak boleh:
@@ -227,7 +229,7 @@ Tidak boleh:
 
 **Jumlah:** 1 akun dengan akses tingkat RW.
 
-Hak akses: - Melihat data pengumpulan seluruh tujuh RT. - Mengelola
+Hak akses: - Melihat data pengumpulan seluruh tujuh RT. - Melihat leaderboard pengumpulan minyak antar-7 RT. - Mengelola
 
 catatan penyerahan minyak kepada dinas. - Mencatat dana yang diterima. -
 
@@ -282,6 +284,8 @@ mengekspor laporan.
 -   Grafik tren pengumpulan minyak berdasarkan periode harian, mingguan, dan bulanan.
 
 -   Grafik perbandingan volume pengumpulan antar RT.
+
+-   Leaderboard pengumpulan minyak antar-RT (khusus Admin RT dan Super Admin RW).
 
 -   Filter grafik berdasarkan rentang tanggal dan RT.
 
@@ -339,6 +343,8 @@ mengekspor laporan.
 
 -   Rekap RT
 
+-   Leaderboard RT
+
 -   Profil
 
 -   Dana Program
@@ -348,6 +354,8 @@ mengekspor laporan.
 -   Dashboard RW
 
 -   Pengumpulan
+
+-   Leaderboard RT
 
 -   Penyerahan ke Dinas
 
@@ -365,41 +373,29 @@ mengekspor laporan.
 
 ### FR-01 --- Autentikasi dan otorisasi
 
-Seluruh akun pengguna (Warga, Admin RT, dan Super Admin) telah terdaftar di dalam database nantinya. Pengguna tidak perlu melakukan registrasi akun melalui aplikasi. Proses autentikasi dilakukan menggunakan PIN sesuai dengan ketentuan masing-masing role.
+Seluruh akun pengguna (Warga, Admin RT, dan Super Admin RW) telah terdaftar di dalam database (`public.users`). Pengguna tidak perlu melakukan registrasi akun melalui aplikasi. Proses autentikasi dan otorisasi dilakukan menggunakan **JWT (JSON Web Token)** sesuai ketentuan masing-masing role:
 
-Ketentuan PIN:
+Ketentuan Autentikasi & PIN:
 
-**- Warga**
+**- Warga & Admin RT**
 
-- Warga membuat PIN sendiri untuk akun yang telah terdaftar.
+- Login pertama kali menggunakan **Nomor Rumah / Username** yang telah terdaftar serta **Password awal (Nama Depan Kepala Keluarga**, *case-insensitive*).
+- Setelah berhasil login pertama kali, pengguna wajib membuat **PIN 6 digit angka** pribadi (tampilan numpad 6 bulatan ala Bank Jago pada layar HP, kotak input standar pada layar laptop/desktop).
+- Login berikutnya cukup menggunakan Nomor Rumah / Username dan PIN 6 digit yang telah dibuat.
 
-- PIN digunakan untuk login ke aplikasi.
+**- Super Admin RW**
 
-**- Admin RT**
-
-- Admin RT membuat PIN sendiri untuk akun yang telah terdaftar.
-
-- PIN digunakan untuk login ke aplikasi
-
-**- Super Admin**
-
--   Super Admin membuat PIN sendiri untuk akun yang telah terdaftar.
-
--   PIN digunakan untuk mengakses seluruh fitur pengelolaan RW.
+- Langsung login menggunakan kredensial tetap tanpa melalui tahap pembuatan PIN perdana.
+- Token JWT digunakan untuk mengakses seluruh fitur pengelolaan RW.
 
 **Ketentuan Umum:**
 
--   Pengguna login menggunakan identitas akun yang telah terdaftar dan PIN.
-
--   Sistem memvalidasi PIN berdasarkan akun dan role pengguna di database.
-
--   Setiap akun memiliki PIN masing-masing.
-
--   Sistem menyediakan fitur untuk mengganti PIN.
-
--   Menu, halaman, dan data yang dapat diakses menyesuaikan role.
-
--   Akses langsung ke endpoint yang tidak berwenang harus ditolak olehbackend.
+- Pengguna login menggunakan identitas akun yang telah terdaftar dan Password awal / PIN.
+- Sistem memvalidasi kredensial berdasarkan akun dan role pengguna di database serta menerbitkan JWT.
+- Sesi login tetap tersimpan selama pengguna tidak menekan Log Out, dan dibersihkan sepenuhnya saat Log Out.
+- Sistem menyediakan fitur untuk mengganti PIN.
+- Menu, halaman, dan data yang dapat diakses menyesuaikan role.
+- Akses langsung ke endpoint yang tidak berwenang harus ditolak oleh backend (`401`/`403`).
 
 ### FR-02 --- Informasi titik pengumpulan
 
@@ -675,6 +671,17 @@ Ketentuan:
 -   Tampilkan kondisi ketika belum ada data yang tersedia.
 
 -   Gunakan line chart untuk menampilkan trend pengumpulan minyak jelantah.
+
+### FR-16 --- Leaderboard Pengumpulan Minyak antar-RT
+
+Sistem menyediakan papan peringkat pengumpulan minyak jelantah untuk memantau kontribusi masing-masing dari tujuh RT (`RT 01` s/d `RT 07`).
+
+Ketentuan:
+
+- Menampilkan peringkat 7 RT (`#1` s/d `#7`) diurutkan dari total volume (Liter) tertinggi ke terendah.
+- Total liter per RT dihitung dari penjumlahan `total_liter` akun warga aktif pada tabel `public.users`.
+- Informasi yang ditampilkan per RT meliputi peringkat, nama RT, total volume (Liter), jumlah warga yang berpartisipasi dibanding total akun warga terdaftar, persentase kontribusi terhadap total RW, serta penanda `"RT Anda"` bagi Admin RT.
+- **Pembatasan akses:** Fitur ini hanya dapat diakses oleh **Admin RT** dan **Super Admin RW**. Endpoint backend (`GET /api/leaderboard/rt`) wajib memvalidasi JWT dan menolak peran **Warga** (`403 Forbidden`).
 
 ## 9. Persyaratan Data dan Perhitungan
 
@@ -963,6 +970,10 @@ Produk atau prototipe dianggap sesuai dengan PRD apabila:
 -   [ ] Grafik menggunakan data setoran terverifikasi dan satuan liter.
 
 -   [ ] Grafik tidak mencampurkan volume minyak terkumpul dengan volume minyak yang telah diserahkan ke dinas.
+
+-   [ ] Warga dan Admin RT melalui alur aktivasi login pertama (Nomor Rumah/Username + Nama Depan KK) lalu membuat PIN 6 digit, sedangkan Super Admin RW langsung login tanpa setup PIN perdana.
+
+-   [ ] Leaderboard pengumpulan minyak antar-RT menampilkan total liter masing-masing dari 7 RT dan hanya dapat diakses oleh Admin RT serta Super Admin RW (ditolak backend untuk Warga).
 
 ## 14. Hal yang Masih Perlu Dikonfirmasi
 
