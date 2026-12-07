@@ -130,6 +130,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       icon: <BarChart3 className="w-4 h-4" />,
     },
     {
+      href: "/rt/leaderboard",
+      label: "Leaderboard RT",
+      shortLabel: "Peringkat",
+      icon: <Award className="w-4 h-4" />,
+    },
+    {
       href: "/rt/dana",
       label: "Dana Program",
       shortLabel: "Dana",
@@ -156,6 +162,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       label: "Pengumpulan 7 RT",
       shortLabel: "Pengumpulan",
       icon: <Layers className="w-4 h-4" />,
+    },
+    {
+      href: "/rw/leaderboard",
+      label: "Leaderboard RT",
+      shortLabel: "Peringkat",
+      icon: <Award className="w-4 h-4" />,
     },
     {
       href: "/rw/penyerahan",
