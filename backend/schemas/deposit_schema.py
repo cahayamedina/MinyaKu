@@ -22,7 +22,8 @@ class SubmitDepositRequest(BaseModel):
     )
     proof_url: Optional[str] = Field(
         default=None,
-        description="URL atau Data URL foto bukti yang diunggah warga",
+        max_length=500,
+        description="Path file di Supabase Storage atau URL HTTPS foto bukti yang diunggah warga",
     )
     estimated_volume_liters: Optional[float] = Field(
         default=None,

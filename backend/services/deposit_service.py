@@ -1,9 +1,21 @@
+import re
 import sys
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from core.config import SUPABASE_URL
+import httpx
+from fastapi import HTTPException, status
+
+from core.config import SUPABASE_KEY, SUPABASE_URL
 from core.database import supabase_headers, supabase_request
+
+STORAGE_BUCKET = "bukti-setoran"
+ALLOWED_IMAGE_TYPES = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+MAX_PROOF_BYTES = 2 * 1024 * 1024
 
 # Fallback memori apabila SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi saat transisi RLS
 _IN_MEMORY_DEPOSITS: List[Dict] = []
@@ -189,3 +201,91 @@ async def confirm_deposit_by_rt_admin(
     target["confirmed_by_name"] = admin_user["nama_lengkap"]
     target["admin_notes"] = notes_clean
     return target
+
+
+def sanitize_proof_path(proof_url: Optional[str]) -> Optional[str]:
+    if not proof_url:
+        return None
+    cleaned = proof_url.strip()
+    lowered = cleaned.lower()
+    if lowered.startswith(("javascript:", "vbscript:", "data:text/html")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format tautan bukti foto tidak valid.",
+        )
+    return cleaned
+
+
+async def upload_proof_to_storage(
+    current_user: dict,
+    filename: str,
+    content_type: str,
+    content: bytes,
+) -> Dict[str, str]:
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format foto bukti harus JPG, PNG, atau WEBP.",
+        )
+    if len(content) == 0 or len(content) > MAX_PROOF_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ukuran foto bukti maksimal 2 MB.",
+        )
+
+    ext = ALLOWED_IMAGE_TYPES[content_type]
+    safe_rt = re.sub(r"[^A-Za-z0-9]", "", current_user.get("rt") or "RT00")
+    now = datetime.now(timezone.utc)
+    stamp = now.strftime("%Y%m%d_%H%M%S_%f")
+    object_path = f"{safe_rt}/{now.strftime('%Y/%m')}/USR{current_user['id']}_{stamp}.{ext}"
+
+    upload_url = f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}/{object_path}"
+    headers = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": content_type,
+        "x-upsert": "false",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(upload_url, headers=headers, content=content)
+        if resp.status_code not in (200, 201):
+            print(f"[STORAGE ERROR] upload_proof_to_storage: {resp.text}", file=sys.stderr)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Gagal mengunggah foto bukti ke Supabase Storage.",
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print(f"[STORAGE ERROR] upload exception: {exc}", file=sys.stderr)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Layanan penyimpanan foto sedang tidak dapat dijangkau.",
+        )
+
+    return {
+        "proof_file_name": re.sub(r"[^A-Za-z0-9._-]", "_", filename or f"bukti.{ext}")[:120],
+        "proof_path": object_path,
+    }
+
+
+async def create_signed_proof_url(object_path: str, expires_in: int = 3600) -> str:
+    sign_url = f"{SUPABASE_URL}/storage/v1/object/sign/{STORAGE_BUCKET}/{object_path}"
+    resp = await supabase_request(
+        "POST",
+        sign_url,
+        headers=supabase_headers(),
+        json={"expiresIn": expires_in},
+    )
+    if resp.status_code != 200:
+        print(f"[STORAGE ERROR] create_signed_proof_url: {resp.text}", file=sys.stderr)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gagal membuat tautan akses foto bukti.",
+        )
+    signed_path = resp.json().get("signedURL") or ""
+    if signed_path.startswith("http"):
+        return signed_path
+    return f"{SUPABASE_URL}/storage/v1{signed_path}"
+

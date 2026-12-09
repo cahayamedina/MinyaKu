@@ -1,4 +1,6 @@
 import hmac
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -10,6 +12,22 @@ from core.config import JWT_ALGORITHM, JWT_SECRET_KEY
 from services.user_service import fetch_user_by_id
 
 security = HTTPBearer()
+
+_RATE_LIMIT_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+
+
+def check_rate_limit(key: str, max_attempts: int = 15, window_seconds: int = 300) -> None:
+    now = time.monotonic()
+    bucket = _RATE_LIMIT_BUCKETS[key]
+    cutoff = now - window_seconds
+    while bucket and bucket[0] < cutoff:
+        bucket.popleft()
+    if len(bucket) >= max_attempts:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak permintaan dari perangkat Anda. Silakan tunggu beberapa menit.",
+        )
+    bucket.append(now)
 
 
 def hash_secret(plain: str) -> str:

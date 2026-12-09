@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 
 from core.security import get_current_user
 from schemas.deposit_schema import (
@@ -11,8 +11,11 @@ from schemas.deposit_schema import (
 from services.deposit_service import (
     confirm_deposit_by_rt_admin,
     create_resident_submission,
+    create_signed_proof_url,
     find_deposit_by_id,
     list_deposits_for_user,
+    sanitize_proof_path,
+    upload_proof_to_storage,
 )
 
 router = APIRouter(prefix="/api/deposits", tags=["Pengajuan & Konfirmasi Setoran (FR-03 & FR-04)"])
@@ -36,6 +39,62 @@ async def get_deposits(
         status_filter=status_filter,
     )
     return [DepositResponse(**r) for r in rows]
+
+
+@router.post("/upload-proof")
+async def upload_deposit_proof(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Mengunggah foto bukti minyak jelantah ke bucket private Supabase Storage ('bukti-setoran').
+    Hanya mengizinkan JPG, PNG, WEBP maksimal 2 MB.
+    """
+    if current_user["role"] != "WARGA":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akses ditolak: Pengunggahan foto bukti setoran dilakukan oleh akun Warga (FR-03).",
+        )
+    content = await file.read()
+    return await upload_proof_to_storage(
+        current_user=current_user,
+        filename=file.filename or "bukti.jpg",
+        content_type=file.content_type or "",
+        content=content,
+    )
+
+
+@router.get("/{deposit_id}/proof-url")
+async def get_deposit_proof_url(
+    deposit_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Menerbitkan Signed URL sementara (1 jam) untuk foto bukti setoran dengan validasi role & RT.
+    """
+    target = await find_deposit_by_id(deposit_id)
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Setoran '{deposit_id}' tidak ditemukan.",
+        )
+
+    role = current_user["role"]
+    if role == "WARGA" and target["resident_id"] != f"DB-{current_user['id']}":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+    if role == "ADMIN_RT" and current_user.get("rt") != target["rt"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    proof_path = target.get("proof_url")
+    if not proof_path:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Foto bukti pada setoran ini belum tersimpan di Storage.",
+        )
+    if proof_path.startswith("https://"):
+        return {"signed_url": proof_path}
+    signed = await create_signed_proof_url(proof_path)
+    return {"signed_url": signed}
 
 
 @router.post("/submit", response_model=DepositResponse, status_code=status.HTTP_201_CREATED)
@@ -69,10 +128,11 @@ async def submit_deposit(
             detail="Warga wajib mengunggah foto bukti minyak jelantah saat mengajukan setoran.",
         )
 
+    safe_proof_url = sanitize_proof_path(req.proof_url)
     created = await create_resident_submission(
         current_user=current_user,
         proof_file_name=req.proof_file_name,
-        proof_url=req.proof_url,
+        proof_url=safe_proof_url,
         estimated_volume_liters=req.estimated_volume_liters,
         resident_notes=req.resident_notes,
     )

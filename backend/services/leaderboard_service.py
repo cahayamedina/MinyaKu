@@ -1,3 +1,5 @@
+import sys
+
 from fastapi import HTTPException, status
 
 from core.config import SUPABASE_URL
@@ -19,9 +21,10 @@ async def fetch_rt_leaderboard() -> dict:
     }
     resp = await supabase_request("GET", url, headers=supabase_headers(), params=params)
     if resp.status_code != 200:
+        print(f"[DB ERROR] fetch_rt_leaderboard: {resp.text}", file=sys.stderr)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Gagal mengambil data leaderboard dari Supabase: {resp.text}",
+            detail="Gagal mengambil data leaderboard dari database.",
         )
 
     rows = resp.json()

@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 
 from core.config import ACCESS_TOKEN_EXPIRE_MINUTES, SETUP_TOKEN_EXPIRE_MINUTES
 from core.security import (
+    check_rate_limit,
     create_jwt_token,
     decode_jwt_token,
     get_current_user,
@@ -69,7 +70,8 @@ async def check_username_status(username: str):
 
 @router.post("/login", response_model=LoginResponse)
 async def login(req: LoginRequest, request: Request):
-    client_ip = request.client.host if request.client else None
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"login:{client_ip}", max_attempts=20, window_seconds=300)
     user = await fetch_user_by_username(req.username)
     if not user:
         raise HTTPException(
@@ -202,6 +204,8 @@ async def setup_first_pin(
     Endpoint khusus Warga & Admin RT setelah berhasil verifikasi Nama Depan KK
     pada login pertama kali. Menyimpan hash PIN 6 digit baru dan mengubah is_first_login = False.
     """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"setup-pin:{client_ip}", max_attempts=15, window_seconds=300)
     payload = decode_jwt_token(credentials.credentials)
     if payload.get("scope") != "setup_pin":
         raise HTTPException(
