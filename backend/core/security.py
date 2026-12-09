@@ -1,5 +1,7 @@
+import hmac
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -8,6 +10,21 @@ from core.config import JWT_ALGORITHM, JWT_SECRET_KEY
 from services.user_service import fetch_user_by_id
 
 security = HTTPBearer()
+
+
+def hash_secret(plain: str) -> str:
+    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_secret(plain: str, stored: str) -> bool:
+    if not stored:
+        return False
+    if stored.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            return bcrypt.checkpw(plain.encode("utf-8"), stored.encode("utf-8"))
+        except ValueError:
+            return False
+    return hmac.compare_digest(plain, stored)
 
 
 def create_jwt_token(user: dict, scope: str, expires_minutes: int) -> str:
@@ -19,6 +36,7 @@ def create_jwt_token(user: dict, scope: str, expires_minutes: int) -> str:
         "role": user["role"],
         "rt": user.get("rt"),
         "scope": scope,  # "access" atau "setup_pin"
+        "tv": int(user.get("token_version") or 1),
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=expires_minutes)).timestamp()),
     }
@@ -60,5 +78,9 @@ async def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Akun ini sedang dinonaktifkan oleh Pengurus RW.",
         )
+    if int(payload.get("tv", 1)) != int(user.get("token_version") or 1):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesi telah kedaluwarsa karena perubahan keamanan akun. Silakan login kembali.",
+        )
     return user
-

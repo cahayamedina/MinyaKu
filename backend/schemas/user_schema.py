@@ -16,8 +16,17 @@ class UserPublicResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(..., description="Nomor rumah (misal B713) atau ID Admin")
-    credential: str = Field(..., description="Nama depan KK (saat login pertama) atau PIN 6 digit")
+    username: str = Field(
+        ...,
+        pattern=r"^[A-Za-z0-9_-]{2,30}$",
+        description="Nomor rumah (misal B713) atau ID Admin (alfanumerik, _ atau -)",
+    )
+    credential: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+        description="Nama depan KK (saat login pertama) atau PIN 6 digit",
+    )
 
 
 class LoginResponse(BaseModel):
@@ -36,23 +45,22 @@ class SetupPinRequest(BaseModel):
 
 
 class ChangePinRequest(BaseModel):
-    current_pin: str
+    current_pin: str = Field(..., min_length=1, max_length=100)
     new_pin: str = Field(..., pattern=r"^\d{6}$", description="PIN baru 6 digit angka")
 
 
 class CheckUsernameResponse(BaseModel):
-    found: bool
-    username: Optional[str] = None
-    nama_lengkap: Optional[str] = None
-    role: Optional[str] = None
-    rt: Optional[str] = None
-    is_first_login: Optional[bool] = None
+    use_pin_pad: bool = False
 
 
 class CreateUserRequest(BaseModel):
-    username: str = Field(..., description="Nomor rumah tanpa spasi (misal B715) atau ID Admin RT")
-    password: str = Field(..., description="Nama depan Kepala Keluarga untuk login pertama")
-    nama_lengkap: str
+    username: str = Field(
+        ...,
+        pattern=r"^[A-Za-z0-9_-]{2,30}$",
+        description="Nomor rumah tanpa spasi (misal B715) atau ID Admin RT",
+    )
+    password: str = Field(..., min_length=1, max_length=100, description="Nama depan Kepala Keluarga untuk login pertama")
+    nama_lengkap: str = Field(..., min_length=1, max_length=100)
     role: str = Field(default="WARGA", pattern="^(WARGA|ADMIN_RT)$")
     rt: str = Field(..., pattern="^RT 0[1-7]$")
     no_hp: Optional[str] = "-"
@@ -71,4 +79,3 @@ def to_public_user(row: dict) -> UserPublicResponse:
         total_liter=float(row.get("total_liter") or 0.0),
         active=bool(row.get("active", True)),
     )
-

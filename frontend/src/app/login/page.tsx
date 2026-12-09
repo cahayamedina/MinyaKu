@@ -62,9 +62,7 @@ export default function LoginPage() {
   const [credential, setCredential] = useState<string>("");
   const [showCredential, setShowCredential] = useState<boolean>(false);
   const [checkedAccountStatus, setCheckedAccountStatus] = useState<{
-    found: boolean;
-    role?: string;
-    is_first_login?: boolean;
+    use_pin_pad: boolean;
   } | null>(null);
 
   // State khusus Tahap 2 (Set PIN 6 Digit ala Bank Jago saat pertama kali aktif)
@@ -664,10 +662,8 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Jika di HP (< md) dan akun yang diketik SUDAH punya PIN (is_first_login = false), tampilkan Numpad Bank Jago! */}
-              {checkedAccountStatus?.found &&
-                checkedAccountStatus.is_first_login === false &&
-                checkedAccountStatus.role !== "SUPER_ADMIN_RW" ? (
+              {/* Jika di HP (< md) dan akun yang diketik SUDAH punya PIN (use_pin_pad = true), tampilkan Numpad Bank Jago! */}
+              {checkedAccountStatus?.use_pin_pad ? (
                 <>
                   {renderBankJagoMobilePad(
                     credential,
