@@ -713,6 +713,20 @@ perbedaan sebagai penjualan.
 
 -   Sistem perlu menangani pembatalan atau koreksi catatan pembelian dan distribusi dengan jejak audit.
 
+### 9.4 Skema Database & Penyimpanan (Supabase)
+
+Aplikasi menggunakan **7 tabel inti PostgreSQL** dan **1 bucket Supabase Storage** dengan kebijakan keamanan yang mengacu pada `DataSecurity.md`:
+
+1. **`public.users`:** Data akun Warga, 7 Admin RT, dan 1 Super Admin RW (`id`, `username`, `password`, `pin` ter-hash `bcrypt`, `is_first_login`, `nama_lengkap`, `role`, `rt`, `no_hp`, `total_liter`, `privacy_show_name`, `failed_login_attempts`, `locked_until`, `token_version`, `active`, `created_at`, `updated_at`). Tidak menyimpan saldo uang warga (`saldo_rupiah`) sesuai Aturan Bisnis #2.
+2. **`public.setoran`:** Pengajuan setoran warga (`estimated_volume_liters`, `proof_file_name`, `proof_path`, `status`) serta hasil konfirmasi volume aktual oleh Admin RT (`volume_liters`, `confirmed_by_id`, `confirmed_at`).
+3. **`public.penyerahan_dinas`:** Catatan serah terima minyak ke Dinas Kebersihan Kota Bekasi, memisahkan stok minyak masuk vs diserahkan, dan mencatat status dana terpisah (`Belum Diterima` / `Sudah Diterima`).
+4. **`public.dana_program`:** Catatan arus `DANA_MASUK` dan `PENGELUARAN` program RW.
+5. **`public.pembelian_sembako`:** Catatan pembelian sembako dengan rincian item tersimpan pada kolom `items` (`jsonb`).
+6. **`public.distribusi_sembako`:** Catatan penyaluran paket sembako seragam kepada satpam beserta *snapshot* komposisi standar (`composition_snapshot` `jsonb`).
+7. **`public.audit_logs`:** Jejak audit aktivitas penting dan keamanan (pembuatan/perubahan PIN, login gagal, manajemen akun, dan koreksi transaksi).
+8. **Supabase Storage (`bukti-setoran`):** Bucket **Private** (maks. 2 MB/file, hanya JPG/PNG/WEBP) untuk menyimpan foto bukti; database hanya menyimpan path-nya (`proof_path`).
+9. **Keamanan & RLS:** Seluruh tabel mengaktifkan Row-Level Security (RLS) dengan menolak akses langsung publik (`anon`); seluruh komunikasi data melalui FastAPI Backend menggunakan validasi JWT dan `service_role` key.
+
 ## 10. Persyaratan UI/UX
 
 ### 10.1 Identitas visual
