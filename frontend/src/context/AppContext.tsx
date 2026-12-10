@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  confirmDeposit as apiConfirmDeposit,
+  correctDepositStatus as apiCorrectDepositStatus,
+  fetchDeposits as apiFetchDeposits,
+  submitDeposit as apiSubmitDeposit,
+  uploadProofFile as apiUploadProofFile,
+} from "@/lib/depositApi";
 import {
   AgencyHandover,
   AuditLogEntry,
@@ -45,6 +52,9 @@ interface AppContextValue {
   users: UserAccount[];
   collectionPoints: CollectionPoint[];
   deposits: OilDeposit[];
+  depositsLoading: boolean;
+  depositsError: string | null;
+  refreshDeposits: () => Promise<void>;
   handovers: AgencyHandover[];
   stockAdjustments: StockAdjustment[];
   financeTransactions: FinanceTransaction[];
@@ -82,13 +92,14 @@ interface AppContextValue {
     newPin: string
   ) => { ok: boolean; message: string };
 
-  // FR-03: Alur Pengajuan Setoran oleh Warga (dengan unggah foto bukti wajib oleh warga)
+  // FR-03: Alur Pengajuan Setoran oleh Warga (dengan unggah foto bukti wajib ke Supabase Storage)
   submitResidentDeposit: (input: {
     estimatedVolumeLiters?: number;
     residentNotes?: string;
+    proofFile: File;
     proofFileName: string;
     proofUrl?: string;
-  }) => { ok: boolean; message: string; record?: OilDeposit };
+  }) => Promise<{ ok: boolean; message: string; record?: OilDeposit }>;
 
   // FR-03: Alur Konfirmasi Setoran oleh Admin RT (memeriksa foto warga & mengonfirmasi volume aktual tanpa unggah foto)
   confirmRtDeposit: (input: {
@@ -96,7 +107,7 @@ interface AppContextValue {
     actualVolumeLiters: number;
     status: "Terverifikasi" | "Perlu diperiksa";
     adminNotes?: string;
-  }) => { ok: boolean; message: string; record?: OilDeposit };
+  }) => Promise<{ ok: boolean; message: string; record?: OilDeposit }>;
 
   recordDeposit: (input: {
     residentId: string;
@@ -111,7 +122,7 @@ interface AppContextValue {
     newStatus: DepositStatus,
     reason: string,
     actualVolumeLiters?: number
-  ) => { ok: boolean; message: string };
+  ) => Promise<{ ok: boolean; message: string }>;
 
   updateCollectionPoint: (
     rt: RTCode,
@@ -208,7 +219,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [collectionPoints, setCollectionPoints] = useState<CollectionPoint[]>(
     ILLUSTRATIVE_COLLECTION_POINTS
   );
-  const [deposits, setDeposits] = useState<OilDeposit[]>(ILLUSTRATIVE_DEPOSITS);
+  const [deposits, setDeposits] = useState<OilDeposit[]>([]);
+  const [depositsLoading, setDepositsLoading] = useState<boolean>(false);
+  const [depositsError, setDepositsError] = useState<string | null>(null);
   const [handovers, setHandovers] = useState<AgencyHandover[]>(
     ILLUSTRATIVE_HANDOVERS
   );
@@ -249,7 +262,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCollectionPoints(
           parsed.collectionPoints ?? ILLUSTRATIVE_COLLECTION_POINTS
         );
-        setDeposits(parsed.deposits ?? ILLUSTRATIVE_DEPOSITS);
         setHandovers(parsed.handovers ?? ILLUSTRATIVE_HANDOVERS);
         setStockAdjustments(parsed.stockAdjustments ?? []);
         setFinanceTransactions(
@@ -489,8 +501,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentUserId(account.id);
   };
 
+  const refreshDeposits = useCallback(async () => {
+    if (!jwtToken) {
+      setDeposits([]);
+      setDepositsError(null);
+      return;
+    }
+    setDepositsLoading(true);
+    setDepositsError(null);
+    try {
+      const rows = await apiFetchDeposits(jwtToken);
+      setDeposits(rows);
+    } catch (err) {
+      setDepositsError(
+        err instanceof Error ? err.message : "Gagal memuat data setoran."
+      );
+    } finally {
+      setDepositsLoading(false);
+    }
+  }, [jwtToken]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    refreshDeposits();
+  }, [hydrated, refreshDeposits]);
+
   const logout = () => {
     setJwtToken(null);
+    setDeposits([]);
+    setDepositsError(null);
     try {
       localStorage.removeItem("minyaku_jwt_token");
       localStorage.removeItem("minyaku_bound_account");
