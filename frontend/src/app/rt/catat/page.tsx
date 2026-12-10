@@ -118,13 +118,13 @@ export default function ConfirmDonationPage() {
     setReviewStep(true);
   };
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     if (isSubmitting || !selectedDeposit) return; // FR-03: Mencegah pengiriman formulir ganda
     setIsSubmitting(true);
     setErrorMsg(null);
 
     const vol = parseFloat(actualVolumeStr);
-    const res = confirmRtDeposit({
+    const res = await confirmRtDeposit({
       depositId: selectedDeposit.id,
       actualVolumeLiters: Number.isNaN(vol) ? 0 : vol,
       status: decisionStatus,

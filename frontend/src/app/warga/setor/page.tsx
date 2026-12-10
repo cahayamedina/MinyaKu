@@ -33,6 +33,7 @@ export default function ResidentDepositSubmissionPage() {
 
   const [estimatedVolumeStr, setEstimatedVolumeStr] = useState<string>("1.5");
   const [residentNotes, setResidentNotes] = useState<string>("");
+  const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofFileName, setProofFileName] = useState<string>("");
   const [proofUrl, setProofUrl] = useState<string | undefined>(undefined);
   const [reviewStep, setReviewStep] = useState<boolean>(false);
@@ -61,9 +62,9 @@ export default function ResidentDepositSubmissionPage() {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!proofFileName.trim()) {
+    if (!proofFile || !proofFileName.trim()) {
       setErrorMsg(
-        "Warga wajib mengunggah foto bukti minyak jelantah yang akan diserahkan (FR-03)."
+        "Warga wajib mengunggah foto bukti minyak jelantah (JPG/PNG/WEBP, maks. 2 MB) sebelum mengirim pengajuan (FR-03)."
       );
       return;
     }
@@ -81,8 +82,8 @@ export default function ResidentDepositSubmissionPage() {
     setReviewStep(true);
   };
 
-  const handleConfirmSubmit = () => {
-    if (isSubmitting) return; // FR-03: Mencegah pengiriman formulir ganda yang tidak disengaja
+  const handleConfirmSubmit = async () => {
+    if (isSubmitting || !proofFile) return; // FR-03: Mencegah pengiriman formulir ganda yang tidak disengaja
     setIsSubmitting(true);
     setErrorMsg(null);
 
@@ -90,9 +91,10 @@ export default function ResidentDepositSubmissionPage() {
       ? parseFloat(estimatedVolumeStr)
       : undefined;
 
-    const res = submitResidentDeposit({
+    const res = await submitResidentDeposit({
       estimatedVolumeLiters: est,
       residentNotes,
+      proofFile,
       proofFileName,
       proofUrl,
     });
@@ -108,6 +110,7 @@ export default function ResidentDepositSubmissionPage() {
     setReviewStep(false);
     setEstimatedVolumeStr("1.5");
     setResidentNotes("");
+    setProofFile(null);
     setProofFileName("");
     setProofUrl(undefined);
   };
@@ -355,8 +358,9 @@ export default function ResidentDepositSubmissionPage() {
                   label="1. Unggah Foto Bukti Minyak Jelantah Anda (Wajib oleh Warga)"
                   value={proofFileName}
                   onChange={setProofFileName}
+                  onFileSelect={setProofFile}
                   onFileDataUrlChange={setProofUrl}
-                  helperText="Ambil atau pilih foto wadah/botol/jeriken minyak jelantah yang akan Anda serahkan ke titik RT"
+                  helperText="Ambil atau pilih foto wadah/botol/jeriken minyak jelantah (JPG/PNG/WEBP, maks. 2 MB)"
                 />
 
                 {/* 2. Volume Perkiraan Warga (Opsional / Bila Diperlukan - FR-03) */}

@@ -44,8 +44,8 @@ export default function RTCollectionHistoryPage() {
     return matchSearch && matchStatus;
   });
 
-  const handleSaveStatus = (depositId: string) => {
-    const res = updateDepositStatus(depositId, newStatus, auditReason);
+  const handleSaveStatus = async (depositId: string) => {
+    const res = await updateDepositStatus(depositId, newStatus, auditReason);
     if (!res.ok) {
       alert(res.message);
       return;

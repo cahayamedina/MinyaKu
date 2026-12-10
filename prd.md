@@ -901,69 +901,67 @@ bisnis.
 
 Produk atau prototipe dianggap sesuai dengan PRD apabila:
 
--   [ ] Hanya minyak jelantah yang menjadi kategori pengumpulan.
+-   [x] Hanya minyak jelantah yang menjadi kategori pengumpulan.
 
--   [ ] Tidak ada pembayaran uang kepada warga atas minyak yang
+-   [x] Tidak ada pembayaran uang kepada warga atas minyak yang
 
     disedekahkan.
 
--   [ ] Warga diarahkan ke titik pengumpulan RT dan tidak diminta
+-   [x] Warga diarahkan ke titik pengumpulan RT dan tidak diminta
 
     memesan jadwal.
 
--   [ ] Tujuh Admin RT dapat dibedakan penugasannya.
+-   [x] Tujuh Admin RT dapat dibedakan penugasannya.
 
--   [ ] Admin RT hanya memiliki akses ke data RT masing-masing.
+-   [x] Admin RT hanya memiliki akses ke data RT masing-masing.
 
--   [ ] Admin dapat mencatat volume aktual dalam liter.
+-   [x] Admin dapat mencatat dan mengonfirmasi volume aktual dalam liter (terhubung ke `public.setoran` dan sinkron otomatis ke `users.total_liter`).
 
--   [ ] Super Admin dapat melihat data seluruh tujuh RT.
+-   [x] Super Admin dapat melihat data seluruh tujuh RT.
 
 -   [ ] Volume terkumpul dan volume yang diserahkan ditampilkan
 
-    terpisah.
+    terpisah *(UI sudah terpisah; tabel `public.penyerahan_dinas` siap, tinggal integrasi API backend penyerahan dinas)*.
 
 -   [ ] Dana masuk, pengeluaran, dan saldo dana tercatat ditampilkan
 
-    terpisah.
+    terpisah *(UI sudah terpisah; tabel `public.dana_program` siap, tinggal integrasi API backend dana program)*.
 
--   [ ] Pembelian sembako menyimpan detail item dan bukti transaksi.
+-   [ ] Pembelian sembako menyimpan detail item dan bukti transaksi *(UI & tabel `public.pembelian_sembako` siap, tinggal integrasi API backend)*.
 
--   [ ] Paket sembako memiliki satu komposisi standar.
+-   [ ] Paket sembako memiliki satu komposisi standar *(UI siap, tinggal integrasi API backend)*.
 
--   [ ] Setiap catatan distribusi menyimpan jumlah paket, komposisi paket standar saat disalurkan, dan bukti pendukung (tanpa fitur stok inventaris sembako).
+-   [ ] Setiap catatan distribusi menyimpan jumlah paket, komposisi paket standar saat disalurkan, dan bukti pendukung (tanpa fitur stok inventaris sembako) *(UI & tabel `public.distribusi_sembako` siap, tinggal integrasi API backend)*.
 
--   [ ] Warga dapat melihat total kontribusi dari setoran terverifikasi.
+-   [x] Warga dapat melihat total kontribusi dari setoran terverifikasi (serta mengunggah foto bukti setoran ke bucket private Supabase Storage `bukti-setoran`).
 
--   [ ] Data contoh tidak disajikan sebagai statistik nyata.
+-   [x] Data contoh tidak disajikan sebagai statistik nyata (setoran aktif 100% dibaca dari `public.setoran`).
 
--   [ ] Navigasi dan gaya visual konsisten di seluruh halaman.
+-   [x] Navigasi dan gaya visual konsisten di seluruh halaman.
 
--   [ ] Desain responsif dan sesuai kebutuhan tiap role.
+-   [x] Desain responsif dan sesuai kebutuhan tiap role.
 
--   [ ] Aksi penting dan perubahan data memiliki konfirmasi atau jejak
+-   [x] Aksi penting dan perubahan data setoran/autentikasi memiliki konfirmasi dan jejak audit permanen di `public.audit_logs`.
 
-    audit yang sesuai.
+-   [x] Dashboard menyediakan grafik tren pengumpulan minyak jelantah.
 
--   [ ] Dashboard menyediakan grafik tren pengumpulan minyak jelantah.
+-   [x] Grafik dapat menampilkan data harian, mingguan, dan bulanan.
 
--   [ ] Grafik dapat menampilkan data harian, mingguan, dan bulanan.
+-   [x] Grafik dapat difilter berdasarkan periode.
 
--   [ ] Grafik dapat difilter berdasarkan periode.
+-   [x] Super Admin dapat membandingkan volume pengumpulan antar-7 RT.
 
--   [ ] Super Admin dapat membandingkan volume pengumpulan antar-7 RT.
+-   [x] Admin RT hanya melihat grafik RT yang menjadi tanggung jawabnya.
 
--   [ ] Admin RT hanya melihat grafik RT yang menjadi tanggung jawabnya.
+-   [x] Warga hanya melihat grafik kontribusi pribadinya.
 
--   [ ] Warga hanya melihat grafik kontribusi pribadinya.
+-   [x] Grafik menggunakan data setoran terverifikasi dan satuan liter.
 
--   [ ] Grafik menggunakan data setoran terverifikasi dan satuan liter.
+-   [x] Grafik tidak mencampurkan volume minyak terkumpul dengan volume minyak yang telah diserahkan ke dinas.
 
--   [ ] Grafik tidak mencampurkan volume minyak terkumpul dengan volume minyak yang telah diserahkan ke dinas.
+-   [x] Warga dan Admin RT melalui alur aktivasi login pertama (Nomor Rumah/Username + Nama Depan KK) lalu membuat PIN 6 digit, sedangkan Super Admin RW langsung login tanpa setup PIN perdana *(menunggu finalisasi tim bila ada revisi alur login)*.
 
--   [ ] Warga dan Admin RT melalui alur aktivasi login pertama (Nomor Rumah/Username + Nama Depan KK) lalu membuat PIN 6 digit, sedangkan Super Admin RW langsung login tanpa setup PIN perdana.
-
--   [ ] Leaderboard pengumpulan minyak antar-RT menampilkan total liter masing-masing dari 7 RT dan hanya dapat diakses oleh Admin RT serta Super Admin RW (ditolak backend untuk Warga).
+-   [x] Leaderboard pengumpulan minyak antar-RT menampilkan total liter masing-masing dari 7 RT dan hanya dapat diakses oleh Admin RT serta Super Admin RW (ditolak backend untuk Warga).
 
 ## 14. Hal yang Masih Perlu Dikonfirmasi
 
