@@ -867,17 +867,13 @@ pemahaman.
 
 ### 10.2 Pola layout per role
 
-**Warga:** mobile-first dengan navigasi bawah dan aksi utama yang mudah
+**Warga:** mobile-first dengan navigasi bawah, sidebar **Glassy Navigation Tabs** di desktop, header **CRM Dashboard** (tanpa duplikasi 4 kartu KPI tambahan), aksi utama yang mudah ditemukan, dan grafik tren kontribusi pribadi berdasarkan periode waktu.\
 
-ditemukan dan grafik tren kontribusi pribadi berdasarkan periode waktu.\
+**Admin RT:** mobile-friendly, input cepat, tombol besar, sedikit pengetikan, **CRM Dashboard** (KPI & pipeline status setoran RT), dan grafik tren pengumpulan minyak di RT masing-masing.\
 
-**Admin RT:** mobile-friendly, input cepat, tombol besar, dan sedikit
+**Super Admin:** desktop-first dengan sidebar **Glassy Navigation Tabs**, **CRM Dashboard** (KPI, pipeline status setoran RW, filter, tabel, grafik, dan detail transaksi), grafik tren pengumpulan seluruh RW, serta grafik perbandingan tujuh RT.
 
-pengetikan dan grafik tren pengumpulan minyak di RT masing-masing.\
-
-**Super Admin:** desktop-first dengan sidebar, KPI, filter, tabel,
-
-grafik, dan detail transaksi dan grafik tren pengumpulan seluruh RW dan grafik perbandingan tujuh RT.
+> **Catatan Implementasi UI:** Antarmuka menggunakan animasi ringan (`lottie-react`, `gsap`, `motion`, `lenis`) tanpa latar WebGL berat agar tetap lancar di perangkat HP menengah ke bawah.
 
 ### 10.3 Kondisi antarmuka
 

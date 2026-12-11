@@ -12,11 +12,7 @@ import {
   formatLiters,
 } from "@/components/ui";
 import { OilTrendChart } from "@/components/CollectionCharts";
-import {
-  CrmHeroHeader,
-  CrmKpiCard,
-  CrmKpiGrid,
-} from "@/components/CrmDashboardWidgets";
+import { CrmHeroHeader } from "@/components/CrmDashboardWidgets";
 import {
   ArrowRight,
   Award,
@@ -69,37 +65,6 @@ export default function ResidentDashboardPage() {
           </Link>
         }
       />
-
-      <CrmKpiGrid>
-        <CrmKpiCard
-          label="Kontribusi Terverifikasi"
-          value={formatLiters(myVerifiedLiters)}
-          sublabel="Total sedekah minyak Anda"
-          icon={<Droplets className="w-5 h-5" />}
-          accent="forest"
-        />
-        <CrmKpiCard
-          label="Menunggu / Diperiksa"
-          value={`${pendingOrCheckCount} Setoran`}
-          sublabel="Status proses admin RT"
-          icon={<History className="w-5 h-5" />}
-          accent="amber"
-        />
-        <CrmKpiCard
-          label="Total Pengajuan"
-          value={`${myDeposits.length} Kali`}
-          sublabel="Riwayat partisipasi"
-          icon={<CheckCircle2 className="w-5 h-5" />}
-          accent="emerald"
-        />
-        <CrmKpiCard
-          label="Titik Pengumpulan"
-          value={myPoint ? myPoint.rt : currentUser.rt || "RT"}
-          sublabel="Posko Pengumpulan RT"
-          icon={<MapPin className="w-5 h-5" />}
-          accent="slate"
-        />
-      </CrmKpiGrid>
 
       {/* Ringkasan Kontribusi Pribadi */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
