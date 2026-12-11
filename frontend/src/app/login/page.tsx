@@ -361,8 +361,8 @@ export default function LoginPage() {
               <div
                 key={idx}
                 className={`w-4 h-4 rounded-full transition-all duration-150 ${filled
-                    ? "bg-forest scale-110 shadow-sm"
-                    : "bg-sage border-2 border-forest/40"
+                  ? "bg-forest scale-110 shadow-sm"
+                  : "bg-sage border-2 border-forest/40"
                   }`}
               />
             );
@@ -645,7 +645,7 @@ export default function LoginPage() {
             <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="block text-xs sm:text-sm font-semibold text-ink mb-1.5">
-                  Nomor Rumah / Username
+                  Nomor Rumah
                 </label>
                 <div className="relative">
                   <Home className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
@@ -658,7 +658,6 @@ export default function LoginPage() {
                       setCredential("");
                       setErrorMsg(null);
                     }}
-                    placeholder="Contoh: B713"
                     className="w-full rounded-xl border border-line bg-white pl-10 pr-4 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                   />
                 </div>
@@ -733,7 +732,6 @@ export default function LoginPage() {
                         required
                         value={credential}
                         onChange={(e) => setCredential(e.target.value)}
-                        placeholder="Masukkan Nama Depan KK atau PIN"
                         className="w-full rounded-xl border border-line bg-white pl-10 pr-10 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-forest"
                       />
                       <button
