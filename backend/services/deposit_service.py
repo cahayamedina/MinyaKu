@@ -217,6 +217,7 @@ async def upload_proof_to_storage(
     filename: str,
     content_type: str,
     content: bytes,
+    folder_prefix: Optional[str] = None,
 ) -> Dict[str, str]:
     if content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(
@@ -236,15 +237,19 @@ async def upload_proof_to_storage(
         )
 
     ext = ALLOWED_IMAGE_TYPES[content_type]
-    rt_code = re.sub(r"[^A-Za-z0-9]", "", current_user.get("rt") or "")
-    if not re.fullmatch(r"RT\d{2}", rt_code):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Akun belum dikaitkan dengan wilayah RT.",
-        )
+    if folder_prefix:
+        clean_prefix = re.sub(r"[^A-Za-z0-9_-]", "", folder_prefix).upper() or "RW"
+    else:
+        rt_code = re.sub(r"[^A-Za-z0-9]", "", current_user.get("rt") or "")
+        if not re.fullmatch(r"RT\d{2}", rt_code):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Akun belum dikaitkan dengan wilayah RT.",
+            )
+        clean_prefix = rt_code
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y%m%d_%H%M%S_%f")
-    object_path = f"{rt_code}/{now.strftime('%Y/%m')}/USR{current_user['id']}_{stamp}.{ext}"
+    object_path = f"{clean_prefix}/{now.strftime('%Y/%m')}/USR{current_user['id']}_{stamp}.{ext}"
 
     upload_url = f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}/{object_path}"
     headers = {
