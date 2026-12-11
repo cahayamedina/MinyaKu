@@ -3,7 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import { useApp } from "@/context/AppContext";
+import { LenisProvider } from "@/components/LenisProvider";
+import { LottiePulse } from "@/components/LottiePulse";
 import {
   Award,
   BarChart3,
@@ -253,9 +256,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden w-full flex flex-col bg-cream text-ink overflow-x-hidden">
-      {/* Top Header Bar (Full-Width) */}
-      <header className="sticky top-0 z-30 w-full shrink-0 bg-white/95 backdrop-blur border-b border-line px-3 sm:px-6 lg:px-8 py-3">
+    <div className="relative min-h-dvh lg:h-dvh lg:overflow-hidden w-full flex flex-col bg-cream/90 text-ink overflow-x-hidden">
+      {/* Top Header Bar (Full-Width, Glassy) */}
+      <header className="sticky top-0 z-30 w-full shrink-0 bg-white/65 backdrop-blur-xl border-b border-white/60 shadow-sm px-3 sm:px-6 lg:px-8 py-3">
         <div className="w-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -319,38 +322,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Full-Screen Layout Container (Bab 10.4 PRD: Full-Width & Full-Height Viewport) */}
       <div className="flex-1 w-full min-h-0 flex flex-col lg:flex-row">
-        {/* Sidebar Desktop Full-Height */}
-        <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:w-64 xl:w-72 shrink-0 bg-white border-r border-line overflow-y-auto p-4">
-          <div className="space-y-1">
-            <div className="px-3 py-2 border-b border-line mb-2">
-              <p className="text-[11px] uppercase tracking-wider font-bold text-ink-muted">
-                Menu Navigasi
-              </p>
-              <p className="text-xs font-semibold text-forest mt-0.5">
-                {roleBadgeLabel}
-              </p>
+        {/* Sidebar Desktop Full-Height — Glassy Navigation Tabs */}
+        <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:w-64 xl:w-72 shrink-0 bg-white/50 backdrop-blur-2xl border-r border-white/60 shadow-[4px_0_24px_rgba(34,74,51,0.06)] overflow-y-auto p-4 relative z-20">
+          <div className="space-y-1.5">
+            <div className="px-3 py-2.5 rounded-2xl bg-white/60 backdrop-blur-md border border-white/70 mb-3 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider font-bold text-ink-muted">
+                  CRM Navigation
+                </p>
+                <p className="text-xs font-semibold text-forest mt-0.5">
+                  {roleBadgeLabel}
+                </p>
+              </div>
+              <LottiePulse className="w-7 h-7" />
             </div>
 
-            {activeNav.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
-                    isActive
-                      ? "bg-forest text-white shadow-sm"
-                      : "text-ink hover:bg-sage/50"
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+            <nav className="space-y-1 relative">
+              {activeNav.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-medium transition-colors duration-200 ${
+                      isActive
+                        ? "text-white"
+                        : "text-ink/85 hover:text-forest hover:bg-white/60"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="glassy-sidebar-active-tab"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-forest to-forest/85 shadow-[0_6px_20px_rgba(34,74,51,0.28)] border border-white/25 backdrop-blur-md"
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center gap-3">
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="pt-3 mt-4 border-t border-line px-3.5 py-3 bg-cream/60 rounded-xl">
+          <div className="pt-3 mt-4 border-t border-white/60 px-3.5 py-3 bg-white/55 backdrop-blur-md border border-white/70 rounded-2xl shadow-sm">
             <p className="text-[11px] font-semibold text-forest flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
               Prinsip Program
@@ -427,8 +444,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Area Konten Utama Full-Width & Viewport-Scrollable */}
-        <main className="flex-1 min-w-0 w-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 lg:pb-8 space-y-5">
-          {children}
+        <main
+          id="main-scroll-area"
+          className="relative z-10 flex-1 min-w-0 w-full lg:overflow-y-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 lg:pb-8 space-y-5"
+        >
+          <LenisProvider wrapperSelector="#main-scroll-area">
+            {children}
+          </LenisProvider>
         </main>
       </div>
 

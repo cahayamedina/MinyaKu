@@ -11,6 +11,12 @@ import {
 } from "@/components/ui";
 import { OilTrendChart, RTComparisonChart } from "@/components/CollectionCharts";
 import {
+  CrmHeroHeader,
+  CrmKpiCard,
+  CrmKpiGrid,
+  CrmPipelineCard,
+} from "@/components/CrmDashboardWidgets";
+import {
   ArrowRight,
   BarChart3,
   Coins,
@@ -36,24 +42,13 @@ export default function RWSuperAdminDashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header Ringkasan Super Admin RW */}
-      <div className="bg-forest text-white rounded-card p-5 sm:p-6 shadow-soft">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-sage">
-              Pengawasan Tingkat RW • 7 RT Terintegrasi
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold mt-2">
-              Dashboard Operasional & Keuangan Program RW
-            </h1>
-            <p className="text-xs sm:text-sm text-cream/90 mt-1 max-w-3xl">
-              Memisahkan secara tegas volume minyak terkumpul vs diserahkan ke
-              Dinas Kebersihan Kota Bekasi, serta memisahkan dana masuk,
-              pengeluaran pembelian sembako, dan saldo dana tercatat (FR-07 &
-              FR-15).
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+      {/* Header CRM Super Admin RW */}
+      <CrmHeroHeader
+        badge="CRM Pengawasan RW • 7 RT Terintegrasi"
+        title="CRM Dashboard Operasional & Keuangan Program RW"
+        subtitle="Memisahkan secara tegas volume minyak terkumpul vs diserahkan ke Dinas Kebersihan Kota Bekasi, serta memisahkan dana masuk, pengeluaran pembelian sembako, dan saldo dana tercatat (FR-07 & FR-15)."
+        actions={
+          <>
             <Link
               href="/rw/penyerahan"
               className="px-3.5 py-2.5 rounded-xl bg-cream text-forest font-bold text-xs sm:text-sm hover:bg-white transition"
@@ -66,9 +61,65 @@ export default function RWSuperAdminDashboardPage() {
             >
               + Distribusi Sembako Satpam
             </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
+
+      {/* CRM KPI & Pipeline Overview */}
+      <CrmKpiGrid>
+        <CrmKpiCard
+          label="Total Terverifikasi"
+          value={formatLiters(metrics.totalVerifiedVolumeAllRT)}
+          sublabel="Volume siap kelola 7 RT"
+          icon={<Droplets className="w-5 h-5" />}
+          accent="forest"
+        />
+        <CrmKpiCard
+          label="Diserahkan ke Dinas"
+          value={formatLiters(metrics.totalHandedOverVolume)}
+          sublabel="Serah terima resmi"
+          icon={<Truck className="w-5 h-5" />}
+          accent="emerald"
+        />
+        <CrmKpiCard
+          label="Saldo Dana Program"
+          value={formatRp(metrics.recordedFundBalanceRp)}
+          sublabel="Dana tersedia"
+          icon={<Wallet className="w-5 h-5" />}
+          accent="amber"
+        />
+        <CrmKpiCard
+          label="Total Setoran Masuk"
+          value={`${deposits.length} Setoran`}
+          sublabel="Aktivitas warga & RT"
+          icon={<Package className="w-5 h-5" />}
+          accent="slate"
+        />
+      </CrmKpiGrid>
+
+      <CrmPipelineCard
+        title="Pipeline Status Setoran Minyak Jelantah (RW)"
+        stages={[
+          {
+            label: "Terverifikasi",
+            count: deposits.filter((d) => d.status === "Terverifikasi").length,
+            total: deposits.length,
+            colorClass: "bg-forest",
+          },
+          {
+            label: "Menunggu Konfirmasi",
+            count: deposits.filter((d) => d.status === "Menunggu konfirmasi").length,
+            total: deposits.length,
+            colorClass: "bg-amber-500",
+          },
+          {
+            label: "Perlu Diperiksa",
+            count: deposits.filter((d) => d.status === "Perlu diperiksa").length,
+            total: deposits.length,
+            colorClass: "bg-rose-500",
+          },
+        ]}
+      />
 
       {/* Blok 1: KPI Stok & Volume Minyak Jelantah */}
       <div>

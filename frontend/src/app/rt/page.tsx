@@ -14,6 +14,12 @@ import {
 } from "@/components/ui";
 import { OilTrendChart } from "@/components/CollectionCharts";
 import {
+  CrmHeroHeader,
+  CrmKpiCard,
+  CrmKpiGrid,
+  CrmPipelineCard,
+} from "@/components/CrmDashboardWidgets";
+import {
   AlertCircle,
   ArrowRight,
   BarChart3,
@@ -60,33 +66,75 @@ export default function RTAdminDashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* Banner Utama & Aksi Utama "Konfirmasi Setoran" (FR-06) */}
-      <div className="bg-forest text-white rounded-card p-5 sm:p-6 shadow-soft">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 text-sage">
-              Dashboard Operasional • {currentUser.rt} (FR-06)
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold mt-2">
-              {currentUser.name}
-            </h1>
-            <p className="text-xs sm:text-sm text-cream/90 mt-1">
-              Periksa pengajuan setoran warga beserta foto bukti unggahan warga,
-              lalu konfirmasi volume aktual (Liter) dan status setoran di titik
-              pengumpulan <strong>{currentUser.rt}</strong> tanpa perlu
-              mengunggah foto ulang.
-            </p>
-          </div>
-
+      {/* Banner CRM Utama & Aksi Utama "Konfirmasi Setoran" (FR-06) */}
+      <CrmHeroHeader
+        badge={`CRM Operasional • ${currentUser.rt} (FR-06)`}
+        title={currentUser.name}
+        subtitle={`Periksa pengajuan setoran warga beserta foto bukti unggahan warga, lalu konfirmasi volume aktual (Liter) dan status setoran di titik pengumpulan ${currentUser.rt} tanpa perlu mengunggah foto ulang.`}
+        actions={
           <Link
             href="/rt/catat"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-cream text-forest font-bold text-sm hover:bg-white transition shadow-sm shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-cream text-forest font-bold text-xs sm:text-sm hover:bg-white transition"
           >
-            <CheckCircle2 className="w-5 h-5" />
-            Konfirmasi Setoran ({waitingConfirmationDeposits.length})
+            + Konfirmasi Setoran
           </Link>
-        </div>
-      </div>
+        }
+      />
+
+      <CrmKpiGrid>
+        <CrmKpiCard
+          label="Volume Terverifikasi"
+          value={formatLiters(totalVerifiedLiters)}
+          sublabel={`Total di ${currentUser.rt}`}
+          icon={<Droplets className="w-5 h-5" />}
+          accent="forest"
+        />
+        <CrmKpiCard
+          label="Menunggu Konfirmasi"
+          value={`${waitingConfirmationDeposits.length} Setoran`}
+          sublabel="Perlu tindakan admin RT"
+          icon={<Clock className="w-5 h-5" />}
+          accent="amber"
+        />
+        <CrmKpiCard
+          label="Aktivitas Hari Ini"
+          value={`${todayDepositsCount} Setoran`}
+          sublabel="Masuk / terkonfirmasi"
+          icon={<CalendarCheck className="w-5 h-5" />}
+          accent="emerald"
+        />
+        <CrmKpiCard
+          label="Perlu Diperiksa"
+          value={`${needCheckDeposits.length} Setoran`}
+          sublabel="Tindak lanjut bukti"
+          icon={<AlertCircle className="w-5 h-5" />}
+          accent="slate"
+        />
+      </CrmKpiGrid>
+
+      <CrmPipelineCard
+        title={`Pipeline Setoran Warga ${currentUser.rt}`}
+        stages={[
+          {
+            label: "Terverifikasi",
+            count: rtDeposits.filter((d) => d.status === "Terverifikasi").length,
+            total: rtDeposits.length,
+            colorClass: "bg-forest",
+          },
+          {
+            label: "Menunggu Konfirmasi",
+            count: waitingConfirmationDeposits.length,
+            total: rtDeposits.length,
+            colorClass: "bg-amber-500",
+          },
+          {
+            label: "Perlu Diperiksa",
+            count: needCheckDeposits.length,
+            total: rtDeposits.length,
+            colorClass: "bg-rose-500",
+          },
+        ]}
+      />
 
       {/* 4 KPI Utama Dashboard Admin RT (FR-06 Baris 494-498) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">

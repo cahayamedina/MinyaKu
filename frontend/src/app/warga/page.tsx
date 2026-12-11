@@ -13,6 +13,11 @@ import {
 } from "@/components/ui";
 import { OilTrendChart } from "@/components/CollectionCharts";
 import {
+  CrmHeroHeader,
+  CrmKpiCard,
+  CrmKpiGrid,
+} from "@/components/CrmDashboardWidgets";
+import {
   ArrowRight,
   Award,
   CheckCircle2,
@@ -49,24 +54,12 @@ export default function ResidentDashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* Hero Banner Warga */}
-      <div className="bg-forest text-white rounded-card p-5 sm:p-6 shadow-soft">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-sage text-xs font-semibold">
-              <HeartHandshake className="w-3.5 h-3.5" />
-              Sedekah Minyak Jelantah • {currentUser.rt}
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold mt-2">
-              Halo, {currentUser.name}
-            </h1>
-            <p className="text-xs sm:text-sm text-cream/90 mt-1 max-w-2xl">
-              Setiap tetes minyak jelantah yang Anda sedekahkan di titik
-              pengumpulan <strong>{currentUser.rt}</strong> diserahkan ke Dinas
-              Kebersihan Kota Bekasi untuk diwujudkan menjadi paket sembako
-              seragam bagi satpam lingkungan RW kita.
-            </p>
-          </div>
+      {/* Hero Banner CRM Warga */}
+      <CrmHeroHeader
+        badge={`Sedekah Minyak Jelantah • ${currentUser.rt}`}
+        title={`Halo, ${currentUser.name}`}
+        subtitle={`Setiap tetes minyak jelantah yang Anda sedekahkan di titik pengumpulan ${currentUser.rt} diserahkan ke Dinas Kebersihan Kota Bekasi untuk diwujudkan menjadi paket sembako seragam bagi satpam lingkungan RW kita.`}
+        actions={
           <Link
             href="/warga/setor"
             className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cream text-forest font-bold text-xs sm:text-sm hover:bg-white transition shrink-0"
@@ -74,8 +67,39 @@ export default function ResidentDashboardPage() {
             <MapPin className="w-4 h-4" />
             Ajukan Setoran & Lokasi Titik RT
           </Link>
-        </div>
-      </div>
+        }
+      />
+
+      <CrmKpiGrid>
+        <CrmKpiCard
+          label="Kontribusi Terverifikasi"
+          value={formatLiters(myVerifiedLiters)}
+          sublabel="Total sedekah minyak Anda"
+          icon={<Droplets className="w-5 h-5" />}
+          accent="forest"
+        />
+        <CrmKpiCard
+          label="Menunggu / Diperiksa"
+          value={`${pendingOrCheckCount} Setoran`}
+          sublabel="Status proses admin RT"
+          icon={<History className="w-5 h-5" />}
+          accent="amber"
+        />
+        <CrmKpiCard
+          label="Total Pengajuan"
+          value={`${myDeposits.length} Kali`}
+          sublabel="Riwayat partisipasi"
+          icon={<CheckCircle2 className="w-5 h-5" />}
+          accent="emerald"
+        />
+        <CrmKpiCard
+          label="Titik Pengumpulan"
+          value={myPoint ? myPoint.rt : currentUser.rt || "RT"}
+          sublabel="Posko Pengumpulan RT"
+          icon={<MapPin className="w-5 h-5" />}
+          accent="slate"
+        />
+      </CrmKpiGrid>
 
       {/* Ringkasan Kontribusi Pribadi */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
