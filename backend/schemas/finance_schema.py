@@ -75,3 +75,4 @@ class FinanceTransactionResponse(BaseModel):
 class FinanceTransactionListResponse(BaseModel):
     summary: FinanceSummaryResponse
     items: List[FinanceTransactionResponse]
+

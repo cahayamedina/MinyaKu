@@ -244,3 +244,4 @@ async def create_finance_transaction_record(
     created_row = resp.json()[0]
     names_map = {int(current_user["id"]): current_user["nama_lengkap"]}
     return _to_finance_response(created_row, names_map)
+

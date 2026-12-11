@@ -177,6 +177,175 @@ async def insert_new_user(new_row: dict) -> dict:
     return resp.json()[0]
 
 
+async def update_user_fields(user_id: int, update_body: dict, fallback_user: dict) -> dict:
+    url = f"{SUPABASE_URL}/rest/v1/users"
+    params = {"id": f"eq.{user_id}"}
+    payload = {
+        **update_body,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    resp = await supabase_request(
+        "PATCH",
+        url,
+        headers=supabase_headers(prefer="return=representation"),
+        params=params,
+        json=payload,
+    )
+    if resp.status_code not in (200, 204):
+        _log_db_error("update_user_fields", resp.text)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gagal memperbarui data akun pengguna di database.",
+        )
+    rows = resp.json() if resp.status_code == 200 else []
+    return rows[0] if rows else {**fallback_user, **payload}
+
+
+async def update_own_profile(
+    current_user: dict,
+    *,
+    nama_lengkap: Optional[str] = None,
+    no_hp: Optional[str] = None,
+    privacy_show_name: Optional[bool] = None,
+) -> tuple[dict, List[str]]:
+    update_body: dict = {}
+    changed_fields: List[str] = []
+
+    if nama_lengkap is not None:
+        clean_name = nama_lengkap.strip()
+        if not clean_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nama lengkap tidak boleh kosong.",
+            )
+        update_body["nama_lengkap"] = clean_name
+        changed_fields.append("nama_lengkap")
+
+    if no_hp is not None:
+        update_body["no_hp"] = no_hp.strip() or "-"
+        changed_fields.append("no_hp")
+
+    if privacy_show_name is not None:
+        update_body["privacy_show_name"] = privacy_show_name
+        changed_fields.append("privacy_show_name")
+
+    if not update_body:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Minimal satu kolom profil (nama_lengkap, no_hp, atau privacy_show_name) wajib diisi.",
+        )
+
+    updated = await update_user_fields(current_user["id"], update_body, current_user)
+    return updated, changed_fields
+
+
+async def admin_update_user_account(
+    user_id: int,
+    *,
+    nama_lengkap: Optional[str] = None,
+    role: Optional[str] = None,
+    rt: Optional[str] = None,
+    no_hp: Optional[str] = None,
+    active: Optional[bool] = None,
+    reset_first_login: Optional[bool] = None,
+    reason: str,
+) -> tuple[dict, str, str]:
+    clean_reason = reason.strip()
+    if len(clean_reason) < 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Alasan perubahan wajib diisi minimal 3 karakter untuk jejak audit.",
+        )
+
+    target = await fetch_user_by_id(user_id)
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Akun pengguna tidak ditemukan.",
+        )
+
+    if target.get("role") == "SUPER_ADMIN_RW" and (
+        role is not None
+        or rt is not None
+        or active is False
+        or reset_first_login is True
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Akun Super Admin RW tidak dapat diubah role, wilayah RT, direset, atau dinonaktifkan melalui endpoint ini.",
+        )
+
+    update_body: dict = {}
+    changed_notes: List[str] = []
+    revoke_tokens = False
+
+    if nama_lengkap is not None:
+        clean_name = nama_lengkap.strip()
+        if not clean_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nama lengkap tidak boleh kosong.",
+            )
+        update_body["nama_lengkap"] = clean_name
+        changed_notes.append(f"nama_lengkap='{clean_name}'")
+
+    if role is not None:
+        if role != target.get("role"):
+            revoke_tokens = True
+        update_body["role"] = role
+        changed_notes.append(f"role={role}")
+
+    if rt is not None:
+        if rt != target.get("rt"):
+            revoke_tokens = True
+        update_body["rt"] = rt
+        changed_notes.append(f"rt={rt}")
+
+    if no_hp is not None:
+        clean_phone = no_hp.strip() or "-"
+        update_body["no_hp"] = clean_phone
+        changed_notes.append(f"no_hp='{clean_phone}'")
+
+    if active is not None:
+        update_body["active"] = active
+        if active is False:
+            revoke_tokens = True
+            changed_notes.append("active=false")
+        else:
+            update_body["failed_login_attempts"] = 0
+            update_body["locked_until"] = None
+            changed_notes.append("active=true")
+
+    if reset_first_login is True:
+        update_body["pin"] = None
+        update_body["is_first_login"] = True
+        update_body["failed_login_attempts"] = 0
+        update_body["locked_until"] = None
+        revoke_tokens = True
+        changed_notes.append("reset_first_login=true")
+
+    if not changed_notes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Minimal satu perubahan data akun wajib dikirimkan.",
+        )
+
+    if revoke_tokens:
+        update_body["token_version"] = int(target.get("token_version") or 1) + 1
+
+    action = "UPDATE_USER_ACCOUNT"
+    if active is False and target.get("active", True):
+        action = "DEACTIVATE_USER"
+    elif active is True and not target.get("active", True):
+        action = "REACTIVATE_USER"
+    elif reset_first_login is True:
+        action = "RESET_USER_PIN"
+
+    updated = await update_user_fields(user_id, update_body, target)
+    audit_reason = f"[{target['username']}] {', '.join(changed_notes)} — Alasan: {clean_reason}"
+    return updated, action, audit_reason
+
+
 async def write_audit_log(
     actor_id: Optional[int],
     actor_role: str,
