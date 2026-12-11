@@ -6,3 +6,4 @@ PyJWT==2.15.1
 pydantic==2.14.3
 dnspython==2.9.2
 bcrypt==5.1.0
+python-multipart==0.0.33
