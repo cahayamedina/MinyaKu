@@ -963,37 +963,27 @@ Produk atau prototipe dianggap sesuai dengan PRD apabila:
 
 -   [x] Leaderboard pengumpulan minyak antar-RT menampilkan total liter masing-masing dari 7 RT dan hanya dapat diakses oleh Admin RT serta Super Admin RW (ditolak backend untuk Warga).
 
+-   [ ] Halaman manajemen pengguna (`/rw/pengguna`) dan profil/ganti PIN (`/warga/profil`, `/rt/profil`) terhubung penuh ke API backend (`/api/users`, `/api/auth/change-pin`).
+
+-   [ ] Halaman laporan & jejak audit (`/rw/laporan`) membaca data nyata dari tabel database (`public.audit_logs` dan tabel transaksi RW) serta mendukung ekspor.
+
 ## 14. Hal yang Masih Perlu Dikonfirmasi
 
-Hal berikut tidak boleh diasumsikan sebagai fakta sebelum dikonfirmasi
+Hal berikut tidak boleh diasumsikan sebagai fakta sebelum dikonfirmasi oleh pengelola:
 
-oleh pengelola:
+-   Logo final aplikasi (nama aplikasi telah ditetapkan: **MinyaKu**).
 
--   Logo final aplikasi (nama aplikasi telah ditetapkan: MinyaKu).
+-   Alamat pasti dan jam operasional setiap titik pengumpulan RT (`RT 01` s/d `RT 07`).
 
--   Alamat pasti setiap titik pengumpulan RT.
+-   Finalisasi kebijakan alur login & PIN (masih dalam diskusi tim; implementasi saat ini memakai Nomor Rumah + Nama Depan KK lalu PIN 6 digit dengan JWT).
 
--   Jam operasional atau aturan akses titik pengumpulan.
+-   Kebijakan pencatatan nama penerima satpam atau cukup jumlah penerima.
 
--   Siapa yang boleh mengubah status menjadi terverifikasi dan apakah
+-   Komposisi paket sembako standar dan aturan selisih/tumpahan volume minyak.
 
-    diperlukan pemeriksaan kedua.
+-   Format bukti serah terima Dinas Kebersihan dan nota pembelian sembako.
 
--   Kebijakan pencatatan nama penerima satpam atau cukup jumlah
-
-    penerima.
-
--   Komposisi paket sembako standar.
-
--   Aturan untuk selisih volume, tumpahan, atau penyesuaian stok.
-
--   Format bukti serah terima dan bukti transaksi yang akan digunakan.
-
--   Ketentuan teknis unggah foto, seperti format file dan batas ukuran file.
-
--   Teknologi, hosting, autentikasi, dan mekanisme ekspor yang akan
-
-    dipakai.
+*(Catatan keputusan teknis yang sudah ditetapkan: stack Next.js + FastAPI + Supabase PostgreSQL/Storage di Vercel, autentikasi JWT + `bcrypt` + RLS, ketentuan unggah foto bukti `JPG`/`PNG`/`WEBP` maks. 2 MB di bucket private `bukti-setoran`, serta wewenang verifikasi oleh Admin RT terkait atau Super Admin RW dengan koreksi beralasan audit).*
 
 ------------------------------------------------------------------------
 
