@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  confirmDeposit as apiConfirmDeposit,
+  correctDepositStatus as apiCorrectDepositStatus,
+  fetchDeposits as apiFetchDeposits,
+  submitDeposit as apiSubmitDeposit,
+  uploadProofFile as apiUploadProofFile,
+} from "@/lib/depositApi";
 import {
   AgencyHandover,
   AuditLogEntry,
@@ -45,6 +52,9 @@ interface AppContextValue {
   users: UserAccount[];
   collectionPoints: CollectionPoint[];
   deposits: OilDeposit[];
+  depositsLoading: boolean;
+  depositsError: string | null;
+  refreshDeposits: () => Promise<void>;
   handovers: AgencyHandover[];
   stockAdjustments: StockAdjustment[];
   financeTransactions: FinanceTransaction[];
@@ -82,13 +92,14 @@ interface AppContextValue {
     newPin: string
   ) => { ok: boolean; message: string };
 
-  // FR-03: Alur Pengajuan Setoran oleh Warga (dengan unggah foto bukti wajib oleh warga)
+  // FR-03: Alur Pengajuan Setoran oleh Warga (dengan unggah foto bukti wajib ke Supabase Storage)
   submitResidentDeposit: (input: {
     estimatedVolumeLiters?: number;
     residentNotes?: string;
+    proofFile: File;
     proofFileName: string;
     proofUrl?: string;
-  }) => { ok: boolean; message: string; record?: OilDeposit };
+  }) => Promise<{ ok: boolean; message: string; record?: OilDeposit }>;
 
   // FR-03: Alur Konfirmasi Setoran oleh Admin RT (memeriksa foto warga & mengonfirmasi volume aktual tanpa unggah foto)
   confirmRtDeposit: (input: {
@@ -96,7 +107,7 @@ interface AppContextValue {
     actualVolumeLiters: number;
     status: "Terverifikasi" | "Perlu diperiksa";
     adminNotes?: string;
-  }) => { ok: boolean; message: string; record?: OilDeposit };
+  }) => Promise<{ ok: boolean; message: string; record?: OilDeposit }>;
 
   recordDeposit: (input: {
     residentId: string;
@@ -111,7 +122,7 @@ interface AppContextValue {
     newStatus: DepositStatus,
     reason: string,
     actualVolumeLiters?: number
-  ) => { ok: boolean; message: string };
+  ) => Promise<{ ok: boolean; message: string }>;
 
   updateCollectionPoint: (
     rt: RTCode,
@@ -208,7 +219,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [collectionPoints, setCollectionPoints] = useState<CollectionPoint[]>(
     ILLUSTRATIVE_COLLECTION_POINTS
   );
-  const [deposits, setDeposits] = useState<OilDeposit[]>(ILLUSTRATIVE_DEPOSITS);
+  const [deposits, setDeposits] = useState<OilDeposit[]>([]);
+  const [depositsLoading, setDepositsLoading] = useState<boolean>(false);
+  const [depositsError, setDepositsError] = useState<string | null>(null);
   const [handovers, setHandovers] = useState<AgencyHandover[]>(
     ILLUSTRATIVE_HANDOVERS
   );
@@ -249,7 +262,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCollectionPoints(
           parsed.collectionPoints ?? ILLUSTRATIVE_COLLECTION_POINTS
         );
-        setDeposits(parsed.deposits ?? ILLUSTRATIVE_DEPOSITS);
         setHandovers(parsed.handovers ?? ILLUSTRATIVE_HANDOVERS);
         setStockAdjustments(parsed.stockAdjustments ?? []);
         setFinanceTransactions(
@@ -489,8 +501,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCurrentUserId(account.id);
   };
 
+  const refreshDeposits = useCallback(async () => {
+    if (!jwtToken) {
+      setDeposits([]);
+      setDepositsError(null);
+      return;
+    }
+    setDepositsLoading(true);
+    setDepositsError(null);
+    try {
+      const rows = await apiFetchDeposits(jwtToken);
+      setDeposits(rows);
+    } catch (err) {
+      setDepositsError(
+        err instanceof Error ? err.message : "Gagal memuat data setoran."
+      );
+    } finally {
+      setDepositsLoading(false);
+    }
+  }, [jwtToken]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    refreshDeposits();
+  }, [hydrated, refreshDeposits]);
+
   const logout = () => {
     setJwtToken(null);
+    setDeposits([]);
+    setDepositsError(null);
     try {
       localStorage.removeItem("minyaku_jwt_token");
       localStorage.removeItem("minyaku_bound_account");
@@ -607,10 +646,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
-  // FR-03: Warga mengajukan setoran minyak jelantah beserta foto bukti (Status awal: "Menunggu konfirmasi")
-  const submitResidentDeposit: AppContextValue["submitResidentDeposit"] = (
+  // FR-03: Warga mengajukan setoran minyak jelantah beserta unggah foto bukti ke Supabase Storage
+  const submitResidentDeposit: AppContextValue["submitResidentDeposit"] = async (
     input
   ) => {
+    if (!jwtToken) {
+      return {
+        ok: false,
+        message: "Sesi login tidak ditemukan. Silakan masuk kembali.",
+      };
+    }
+
     if (currentUser.role !== "WARGA") {
       return {
         ok: false,
@@ -626,11 +672,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    if (!input.proofFileName.trim()) {
+    if (!input.proofFile) {
       return {
         ok: false,
         message:
-          "Warga wajib mengunggah foto bukti minyak jelantah saat mengajukan setoran (FR-03).",
+          "Warga wajib mengunggah foto bukti minyak jelantah (JPG/PNG/WEBP, maks. 2 MB) saat mengajukan setoran (FR-03).",
       };
     }
 
@@ -645,49 +691,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const nowIso = new Date().toISOString();
     const estVol =
       input.estimatedVolumeLiters && input.estimatedVolumeLiters > 0
         ? Number(input.estimatedVolumeLiters.toFixed(2))
         : undefined;
 
-    const newDeposit: OilDeposit = {
-      id: `SET-2026-${String(deposits.length + 1).padStart(3, "0")}`,
-      residentId: currentUser.id,
-      residentName: currentUser.name,
-      rt: currentUser.rt,
-      estimatedVolumeLiters: estVol,
-      // FR-03: Volume perkiraan warga tidak otomatis menjadi volume resmi sebelum dikonfirmasi Admin RT
-      volumeLiters: 0,
-      submittedAt: nowIso,
-      recordedAt: nowIso,
-      recordedById: currentUser.id,
-      recordedByName: `Menunggu Konfirmasi Admin ${currentUser.rt}`,
-      status: "Menunggu konfirmasi",
-      residentNotes: input.residentNotes?.trim() || undefined,
-      notes: input.residentNotes?.trim() || undefined,
-      proofFileName: input.proofFileName.trim(),
-      proofUrl: input.proofUrl,
-    };
+    try {
+      const uploaded = await apiUploadProofFile(jwtToken, input.proofFile);
+      const newDeposit = await apiSubmitDeposit(jwtToken, {
+        proofFileName: uploaded.proof_file_name,
+        proofPath: uploaded.proof_path,
+        estimatedVolumeLiters: estVol,
+        residentNotes: input.residentNotes,
+      });
 
-    setDeposits((prev) => [newDeposit, ...prev]);
-    appendAudit(
-      "Warga mengajukan setoran minyak jelantah (Menunggu konfirmasi)",
-      newDeposit.id,
-      `Pengajuan oleh ${currentUser.name} (${currentUser.rt})${
-        estVol ? ` — Perkiraan ${estVol} L` : ""
-      } — Bukti: ${newDeposit.proofFileName}`
-    );
+      setDeposits((prev) => [newDeposit, ...prev]);
+      appendAudit(
+        "Warga mengajukan setoran minyak jelantah (Menunggu konfirmasi)",
+        newDeposit.id,
+        `Pengajuan oleh ${currentUser.name} (${currentUser.rt})${
+          estVol ? ` — Perkiraan ${estVol} L` : ""
+        } — Bukti: ${newDeposit.proofFileName}`
+      );
 
-    return {
-      ok: true,
-      message: `Pengajuan setoran ${newDeposit.id} berhasil dikirim dengan status 'Menunggu konfirmasi'. Silakan bawa minyak jelantah Anda langsung ke titik pengumpulan ${currentUser.rt}.`,
-      record: newDeposit,
-    };
+      return {
+        ok: true,
+        message: `Pengajuan setoran ${newDeposit.id} berhasil dikirim dengan status 'Menunggu konfirmasi'. Silakan bawa minyak jelantah Anda langsung ke titik pengumpulan ${currentUser.rt}.`,
+        record: newDeposit,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Gagal mengirim pengajuan setoran.",
+      };
+    }
   };
 
   // FR-03: Admin RT memeriksa foto bukti warga dan mengonfirmasi volume aktual & status tanpa unggah foto
-  const confirmRtDeposit: AppContextValue["confirmRtDeposit"] = (input) => {
+  const confirmRtDeposit: AppContextValue["confirmRtDeposit"] = async (
+    input
+  ) => {
+    if (!jwtToken) {
+      return {
+        ok: false,
+        message: "Sesi login tidak ditemukan. Silakan masuk kembali.",
+      };
+    }
+
     if (
       currentUser.role !== "ADMIN_RT" &&
       currentUser.role !== "SUPER_ADMIN_RW"
@@ -739,46 +792,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const nowIso = new Date().toISOString();
     const confirmedVol =
       !Number.isNaN(input.actualVolumeLiters) && input.actualVolumeLiters >= 0
         ? Number(input.actualVolumeLiters.toFixed(2))
         : target.volumeLiters;
 
-    const updatedRecord: OilDeposit = {
-      ...target,
-      volumeLiters: confirmedVol,
-      status: input.status,
-      confirmedAt: nowIso,
-      recordedAt: nowIso,
-      confirmedById: currentUser.id,
-      confirmedByName: currentUser.name,
-      recordedById: currentUser.id,
-      recordedByName: currentUser.name,
-      adminNotes: input.adminNotes?.trim() || target.adminNotes,
-      notes:
-        input.adminNotes?.trim() ||
-        target.residentNotes ||
-        target.notes,
-    };
+    try {
+      const updatedRecord = await apiConfirmDeposit(jwtToken, input.depositId, {
+        actualVolumeLiters: confirmedVol,
+        status: input.status,
+        adminNotes: input.adminNotes,
+      });
 
-    setDeposits((prev) =>
-      prev.map((d) => (d.id === input.depositId ? updatedRecord : d))
-    );
+      setDeposits((prev) =>
+        prev.map((d) => (d.id === input.depositId ? updatedRecord : d))
+      );
 
-    appendAudit(
-      `Admin RT mengonfirmasi pengajuan setoran (${input.status})`,
-      updatedRecord.id,
-      `Dikonfirmasi oleh ${currentUser.name}: Volume aktual ${confirmedVol} L${
-        input.adminNotes ? ` — Catatan: ${input.adminNotes.trim()}` : ""
-      }`
-    );
+      appendAudit(
+        `Admin RT mengonfirmasi pengajuan setoran (${input.status})`,
+        updatedRecord.id,
+        `Dikonfirmasi oleh ${currentUser.name}: Volume aktual ${updatedRecord.volumeLiters} L${
+          input.adminNotes ? ` — Catatan: ${input.adminNotes.trim()}` : ""
+        }`
+      );
 
-    return {
-      ok: true,
-      message: `Pengajuan ${updatedRecord.id} atas nama ${updatedRecord.residentName} berhasil dikonfirmasi sebagai '${updatedRecord.status}' dengan volume aktual ${confirmedVol} L.`,
-      record: updatedRecord,
-    };
+      return {
+        ok: true,
+        message: `Pengajuan ${updatedRecord.id} atas nama ${updatedRecord.residentName} berhasil dikonfirmasi sebagai '${updatedRecord.status}' dengan volume aktual ${updatedRecord.volumeLiters} L.`,
+        record: updatedRecord,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Gagal mengonfirmasi setoran ke server.",
+      };
+    }
   };
 
   const recordDeposit: AppContextValue["recordDeposit"] = (input) => {
@@ -853,12 +904,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
-  const updateDepositStatus: AppContextValue["updateDepositStatus"] = (
+  const updateDepositStatus: AppContextValue["updateDepositStatus"] = async (
     depositId,
     newStatus,
     reason,
     actualVolumeLiters
   ) => {
+    if (!jwtToken) {
+      return { ok: false, message: "Sesi login tidak ditemukan." };
+    }
     if (
       currentUser.role !== "ADMIN_RT" &&
       currentUser.role !== "SUPER_ADMIN_RW"
@@ -885,7 +939,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const nowIso = new Date().toISOString();
     const nextVolume =
       actualVolumeLiters !== undefined &&
       !Number.isNaN(actualVolumeLiters) &&
@@ -893,32 +946,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? Number(actualVolumeLiters.toFixed(2))
         : target.volumeLiters;
 
-    setDeposits((prev) =>
-      prev.map((d) =>
-        d.id === depositId
-          ? {
-              ...d,
-              status: newStatus,
-              volumeLiters: nextVolume,
-              confirmedAt: nowIso,
-              confirmedById: currentUser.id,
-              confirmedByName: currentUser.name,
-              recordedById: currentUser.id,
-              recordedByName: currentUser.name,
-              adminNotes: reason.trim(),
-            }
-          : d
-      )
-    );
-    appendAudit(
-      `Mengubah status setoran dari '${target.status}' menjadi '${newStatus}'`,
-      depositId,
-      `${reason.trim()} (Volume aktual: ${nextVolume} L)`
-    );
-    return {
-      ok: true,
-      message: `Status setoran ${depositId} berhasil diperbarui menjadi ${newStatus}.`,
-    };
+    try {
+      const updated = await apiCorrectDepositStatus(jwtToken, depositId, {
+        status: newStatus,
+        reason,
+        actualVolumeLiters: nextVolume,
+      });
+
+      setDeposits((prev) =>
+        prev.map((d) => (d.id === depositId ? updated : d))
+      );
+      appendAudit(
+        `Mengubah status setoran dari '${target.status}' menjadi '${newStatus}'`,
+        depositId,
+        `${reason.trim()} (Volume aktual: ${updated.volumeLiters} L)`
+      );
+      return {
+        ok: true,
+        message: `Status setoran ${depositId} berhasil diperbarui menjadi ${newStatus}.`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Gagal memperbarui status setoran ke server.",
+      };
+    }
   };
 
   const updateCollectionPoint: AppContextValue["updateCollectionPoint"] = (
@@ -1432,6 +1487,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         users,
         collectionPoints,
         deposits,
+        depositsLoading,
+        depositsError,
+        refreshDeposits,
         handovers,
         stockAdjustments,
         financeTransactions,

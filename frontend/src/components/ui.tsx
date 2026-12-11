@@ -1,6 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { useApp } from "@/context/AppContext";
+import {
+  ALLOWED_PROOF_TYPES,
+  MAX_PROOF_BYTES,
+  fetchProofSignedUrl,
+  parseDepositProofRef,
+} from "@/lib/depositApi";
 import { DepositStatus } from "@/lib/types";
 import {
   AlertCircle,
@@ -136,15 +143,19 @@ export function ProofUploadField({
   label = "Foto Bukti (Wajib)",
   value,
   onChange,
+  onFileSelect,
   onFileDataUrlChange,
-  helperText = "Unggah foto bukti minyak jelantah / nota / berita acara (JPG/PNG/PDF)",
+  helperText = "Unggah foto bukti minyak jelantah (JPG, PNG, atau WEBP, maks. 2 MB)",
 }: {
   label?: string;
   value: string;
   onChange: (fileName: string) => void;
+  onFileSelect?: (file: File | null) => void;
   onFileDataUrlChange?: (dataUrl: string) => void;
   helperText?: string;
 }) {
+  const [fileError, setFileError] = useState<string | null>(null);
+
   return (
     <div>
       <label className="block text-xs sm:text-sm font-semibold text-ink mb-1.5">
@@ -165,45 +176,46 @@ export function ProofUploadField({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <label className="cursor-pointer inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-forest text-white hover:bg-forest-dark transition">
-              Pilih Foto / Berkas
+              Pilih Foto
               <input
                 type="file"
-                accept="image/*,.pdf"
+                accept="image/jpeg,image/png,image/webp"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) {
-                    onChange(file.name);
-                    if (onFileDataUrlChange && file.type.startsWith("image/")) {
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === "string") {
-                          onFileDataUrlChange(reader.result);
-                        }
-                      };
-                      reader.readAsDataURL(file);
-                    }
+                  setFileError(null);
+                  if (!file) return;
+                  if (!ALLOWED_PROOF_TYPES.includes(file.type)) {
+                    setFileError("Format foto harus JPG, PNG, atau WEBP.");
+                    onChange("");
+                    onFileSelect?.(null);
+                    return;
+                  }
+                  if (file.size > MAX_PROOF_BYTES) {
+                    setFileError("Ukuran foto maksimal 2 MB.");
+                    onChange("");
+                    onFileSelect?.(null);
+                    return;
+                  }
+                  onChange(file.name);
+                  onFileSelect?.(file);
+                  if (onFileDataUrlChange) {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        onFileDataUrlChange(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
                   }
                 }}
               />
             </label>
-            {!value && (
-              <button
-                type="button"
-                onClick={() =>
-                  onChange(
-                    `foto_bukti_${new Date()
-                      .toISOString()
-                      .slice(0, 10)}_${Math.floor(Math.random() * 900 + 100)}.jpg`
-                  )
-                }
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-line text-ink hover:bg-sage/40 transition"
-              >
-                Gunakan Contoh Foto
-              </button>
-            )}
           </div>
         </div>
+        {fileError && (
+          <p className="mt-2 text-xs font-semibold text-red-700">{fileError}</p>
+        )}
       </div>
     </div>
   );
@@ -218,7 +230,46 @@ export function ProofBadgeButton({
   proofUrl?: string;
   uploadedByLabel?: string;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const { jwtToken } = useApp();
+  const [open, setOpen] = useState(false);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
+  const [loadingUrl, setLoadingUrl] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const depositRefId = parseDepositProofRef(proofUrl);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!depositRefId) {
+      setResolvedUrl(proofUrl || null);
+      setLoadError(null);
+      return;
+    }
+    if (!jwtToken) {
+      setLoadError("Sesi login diperlukan untuk melihat foto bukti.");
+      return;
+    }
+    let cancelled = false;
+    setLoadingUrl(true);
+    setLoadError(null);
+    fetchProofSignedUrl(jwtToken, depositRefId)
+      .then((signed) => {
+        if (!cancelled) setResolvedUrl(signed);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Gagal memuat foto bukti."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingUrl(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, depositRefId, proofUrl, jwtToken]);
 
   return (
     <>
@@ -253,11 +304,19 @@ export function ProofBadgeButton({
               </button>
             </div>
 
-            {proofUrl ? (
+            {loadingUrl ? (
+              <div className="rounded-xl border border-line bg-cream/40 p-8 text-center text-xs text-ink-muted">
+                Memuat foto bukti aman dari server...
+              </div>
+            ) : loadError ? (
+              <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-xs text-red-900">
+                {loadError}
+              </div>
+            ) : resolvedUrl ? (
               <div className="rounded-xl overflow-hidden border border-line bg-cream/40 flex items-center justify-center max-h-72">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={proofUrl}
+                  src={resolvedUrl}
                   alt={fileName}
                   className="max-h-72 w-auto object-contain"
                 />
@@ -272,11 +331,6 @@ export function ProofBadgeButton({
                 </p>
                 <p className="text-xs text-ink-muted">
                   Berkas: <strong>{fileName}</strong>
-                </p>
-                <p className="text-[11px] text-ink-muted">
-                  Sesuai FR-03 & FR-04 PRD: Foto bukti diunggah oleh warga saat
-                  mengajukan setoran dan diperiksa oleh Admin RT tanpa perlu
-                  mengunggah foto ulang.
                 </p>
               </div>
             )}

@@ -71,8 +71,8 @@ export default function RWCollectionManagementPage() {
     return matchRt && matchStatus && matchSearch;
   });
 
-  const handleStatusUpdate = (depositId: string) => {
-    const res = updateDepositStatus(depositId, newStatus, reason);
+  const handleStatusUpdate = async (depositId: string) => {
+    const res = await updateDepositStatus(depositId, newStatus, reason);
     if (!res.ok) {
       alert(res.message);
       return;

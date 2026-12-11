@@ -18,19 +18,24 @@ class SubmitDepositRequest(BaseModel):
     proof_file_name: str = Field(
         ...,
         min_length=1,
+        max_length=255,
         description="Nama berkas foto bukti setoran yang diunggah warga (Wajib)",
     )
-    proof_url: Optional[str] = Field(
-        default=None,
-        description="URL atau Data URL foto bukti yang diunggah warga",
+    proof_path: str = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        description="Path berkas hasil POST /api/deposits/upload-proof (Wajib, harus milik akun pengaju)",
     )
     estimated_volume_liters: Optional[float] = Field(
         default=None,
         ge=0,
+        le=1000,
         description="Volume perkiraan dari warga dalam liter (bila diperlukan)",
     )
     resident_notes: Optional[str] = Field(
         default=None,
+        max_length=500,
         description="Catatan tambahan dari warga penyetor",
     )
 
@@ -45,6 +50,7 @@ class ConfirmDepositRequest(BaseModel):
     actual_volume_liters: float = Field(
         ...,
         ge=0,
+        le=1000,
         description="Volume aktual dalam liter yang diisi/dikonfirmasi oleh Admin RT",
     )
     status: Literal["Terverifikasi", "Perlu diperiksa"] = Field(
@@ -53,6 +59,7 @@ class ConfirmDepositRequest(BaseModel):
     )
     admin_notes: Optional[str] = Field(
         default=None,
+        max_length=500,
         description="Catatan Admin RT (Wajib diisi bila status 'Perlu diperiksa')",
     )
 
@@ -64,10 +71,11 @@ class UpdateDepositStatusAuditRequest(BaseModel):
     """
 
     status: DepositStatusType
-    actual_volume_liters: Optional[float] = Field(default=None, ge=0)
+    actual_volume_liters: Optional[float] = Field(default=None, ge=0, le=1000)
     reason: str = Field(
         ...,
         min_length=3,
+        max_length=500,
         description="Alasan perubahan status untuk jejak audit (Wajib)",
     )
 
