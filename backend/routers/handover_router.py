@@ -151,3 +151,4 @@ async def confirm_handover_fund(
         ip_address=_client_ip(request),
     )
     return updated
+

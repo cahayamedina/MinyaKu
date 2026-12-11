@@ -336,3 +336,4 @@ async def confirm_handover_fund_received(
 
     names_map = await _fetch_user_names_map()
     return _to_handover_response(updated_row, names_map)
+

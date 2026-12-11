@@ -532,9 +532,25 @@ otomatis, sistem harus memberi peringatan dan meminta konfirmasi yang
 
 berwenang.
 
-Penyerahan minyak dan penerimaan dana perlu dapat dicatat secara
+Penyerahan minyak dan penerimaan dana perlu dapat dicatat secara terpisah jika dana belum diterima pada saat minyak diserahkan.
 
-terpisah jika dana belum diterima pada saat minyak diserahkan.
+**Kontrak API Backend & Panduan Integrasi Frontend (`FR-08` — Khusus `SUPER_ADMIN_RW`):**
+
+Seluruh endpoint di bawah mewajibkan header `Authorization: Bearer <access_token>` milik `SUPER_ADMIN_RW` (`WARGA` & `ADMIN_RT` otomatis ditolak backend dengan `403 Forbidden`):
+
+1. **`GET /api/handovers`** — Mengambil ringkasan stok minyak RW & daftar penyerahan:
+   - Response: `{ summary: { total_verified_volume_liters, total_handed_over_volume_liters, remaining_recorded_volume_liters }, items: [...] }`.
+   - Frontend (`/rw/penyerahan`) memakai `summary` untuk KPI terpisah (Terkumpul vs Diserahkan vs Sisa Stok) dan `items` untuk tabel riwayat.
+2. **`POST /api/handovers/upload-proof`** — Unggah foto bukti serah terima / transfer (`multipart/form-data`, field `file`, JPG/PNG/WEBP maks. 2 MB) ke bucket private `bukti-setoran` folder `DINAS/`:
+   - Response: `{ proof_file_name, proof_path }`. Simpan `proof_path` untuk dikirim ke `POST /api/handovers` atau `PATCH /confirm-fund`.
+3. **`GET /api/handovers/{handover_id}/proof-url`** — Mengambil *Signed URL* sementara (`{ signed_url }`) untuk menampilkan pratinjau foto berita acara/transfer di modal Frontend.
+4. **`POST /api/handovers`** — Mencatat penyerahan minyak ke dinas:
+   - Body JSON: `{ handover_date: "YYYY-MM-DD", agency_name?: string, volume_liters: number (>0), fund_status: "Belum Diterima" | "Sudah Diterima", fund_received_rp: number (>=0), fund_received_date?: "YYYY-MM-DD", proof_path: string, notes?: string, force_override_stock_warning: boolean }`.
+   - **Handling `409 Conflict` di Frontend:** Jika `volume_liters > remaining_recorded_volume_liters` dan `force_override_stock_warning` masih `false`, backend membalas `409`. Frontend harus menampilkan modal konfirmasi peringatan stok kepada Super Admin RW, lalu mengirim ulang request yang sama dengan `force_override_stock_warning: true`.
+   - Jika `fund_status === "Sudah Diterima"` (`fund_received_rp > 0`), backend otomatis mencatat `DANA_MASUK` ke `public.dana_program` dan `public.audit_logs`.
+5. **`PATCH /api/handovers/{handover_id}/confirm-fund`** — Mencatat dana susulan untuk penyerahan yang sebelumnya berstatus `"Belum Diterima"`:
+   - Body JSON: `{ fund_received_rp: number (>0), fund_received_date: "YYYY-MM-DD", proof_path: string, notes?: string }`.
+   - Backend memperbarui status menjadi `"Sudah Diterima"`, otomatis mencatat `DANA_MASUK` ke `public.dana_program` + `public.audit_logs`, dan menolak pengajuan ganda dengan `409 Conflict`.
 
 ### FR-09 --- Dana program
 
@@ -565,6 +581,26 @@ Saldo ini bukan pengganti rekonsiliasi dengan rekening atau kas nyata.
 **- Admin RT:** Dapat melihat ringkasan neraca dana program sebagai bentuk transparansi pengelolaan dana.
 
 **- Super Admin:** Dapat melihat seluruh rincian transaksi, mencatat pemasukan dan pengeluaran dana program serta mengelola data dana program
+
+**Kontrak API Backend & Panduan Integrasi Frontend (`FR-09` — Dana Program):**
+
+Seluruh endpoint wajib menyertakan header `Authorization: Bearer <access_token>`:
+
+1. **`GET /api/finance/summary`** *(Akses: `WARGA`, `ADMIN_RT`, dan `SUPER_ADMIN_RW`)*:
+   - Query opsional: `period=YYYY-MM` (misal `2026-12`), atau `start_date=YYYY-MM-DD` & `end_date=YYYY-MM-DD`.
+   - Response: `{ total_dana_masuk_rp, total_pengeluaran_rp, saldo_dana_tercatat_rp, income_transactions_count, expense_transactions_count, expense_by_category: [{ category, total_rp, tx_count, percentage }], note }`.
+   - Frontend (`/warga/dana`, `/rt/dana`, dan `ProgramFinanceSummaryView.tsx`) **wajib** mengambil data ringkasan neraca dari endpoint ini (bukan menghitung dari data lokal) tanpa menampilkan daftar transaksi individual.
+2. **`GET /api/finance/transactions`** *(Khusus `SUPER_ADMIN_RW`; `WARGA` & `ADMIN_RT` ditolak `403 Forbidden`)*:
+   - Query opsional: `type=DANA_MASUK|PENGELUARAN`, `category=...`, `period=YYYY-MM`, `start_date`, `end_date`.
+   - Response: `{ summary: {...}, items: [...] }`.
+   - Frontend (`/rw/dana`) memakai `summary` untuk KPI dan `items` untuk tabel riwayat transaksi terperinci.
+3. **`POST /api/finance/upload-proof`** *(Khusus `SUPER_ADMIN_RW`)*:
+   - Unggah foto nota/bukti (`multipart/form-data`, field `file`, JPG/PNG/WEBP maks. 2 MB) ke bucket private `bukti-setoran` folder `FINANCE/`. Mengembalikan `{ proof_file_name, proof_path }`.
+4. **`GET /api/finance/transactions/{tx_id}/proof-url`** *(Khusus `SUPER_ADMIN_RW`)*:
+   - Mengambil *Signed URL* sementara (`{ signed_url }`) untuk menampilkan pratinjau foto bukti transaksi di modal Frontend.
+5. **`POST /api/finance/transactions`** *(Khusus `SUPER_ADMIN_RW`)*:
+   - Body JSON: `{ transaction_date: "YYYY-MM-DD", type: "DANA_MASUK" | "PENGELUARAN", category: "Penerimaan Dinas Kebersihan" | "Pembelian Sembako" | "Operasional Penunjang" | "Koreksi Tercatat", amount_rp: number (>0), description: string, reference_id?: string, proof_path: string, correction_reason?: string }`.
+   - **Validasi Koreksi:** Jika `category === "Koreksi Tercatat"`, Frontend wajib menyediakan input `correction_reason` (min. 3 karakter; backend menolak `400` jika kosong). Backend otomatis mencatat ke `public.audit_logs`.
 
 ### FR-10 --- Pembelian sembako
 
@@ -919,13 +955,9 @@ Produk atau prototipe dianggap sesuai dengan PRD apabila:
 
 -   [x] Super Admin dapat melihat data seluruh tujuh RT.
 
--   [ ] Volume terkumpul dan volume yang diserahkan ditampilkan
+-   [ ] Volume terkumpul dan volume yang diserahkan ditampilkan terpisah *(UI sudah terpisah & Backend API `/api/handovers` beserta `public.penyerahan_dinas` + sinkronisasi otomatis ke `public.dana_program` sudah selesai dan terverifikasi; tinggal disambungkan di halaman Frontend `/rw/penyerahan`)*.
 
-    terpisah *(UI sudah terpisah; tabel `public.penyerahan_dinas` siap, tinggal integrasi API backend penyerahan dinas)*.
-
--   [ ] Dana masuk, pengeluaran, dan saldo dana tercatat ditampilkan
-
-    terpisah *(UI sudah terpisah; tabel `public.dana_program` siap, tinggal integrasi API backend dana program)*.
+-   [ ] Dana masuk, pengeluaran, dan saldo dana tercatat ditampilkan terpisah *(UI sudah terpisah & Backend API `/api/finance/*` beserta `public.dana_program` sudah selesai dan terverifikasi; tinggal disambungkan di halaman Frontend `/rw/dana`, `/rt/dana`, dan `/warga/dana`)*.
 
 -   [ ] Pembelian sembako menyimpan detail item dan bukti transaksi *(UI & tabel `public.pembelian_sembako` siap, tinggal integrasi API backend)*.
 

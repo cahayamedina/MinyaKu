@@ -95,3 +95,4 @@ class HandoverResponse(BaseModel):
 class HandoverListResponse(BaseModel):
     summary: HandoverStockSummary
     items: List[HandoverResponse]
+
