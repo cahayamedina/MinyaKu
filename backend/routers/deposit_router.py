@@ -3,6 +3,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 
 from core.security import check_rate_limit, get_current_user
+from schemas.common_schema import SignedProofUrlResponse, UploadProofResponse
 from schemas.deposit_schema import (
     ConfirmDepositRequest,
     DepositResponse,
@@ -61,7 +62,7 @@ async def get_deposits(
     return [DepositResponse(**r) for r in rows]
 
 
-@router.post("/upload-proof")
+@router.post("/upload-proof", response_model=UploadProofResponse)
 async def upload_deposit_proof(
     request: Request,
     file: UploadFile = File(...),
@@ -88,7 +89,7 @@ async def upload_deposit_proof(
     )
 
 
-@router.get("/{deposit_id}/proof-url")
+@router.get("/{deposit_id}/proof-url", response_model=SignedProofUrlResponse)
 async def get_deposit_proof_url(
     deposit_id: str,
     current_user: dict = Depends(get_current_user),
@@ -115,7 +116,7 @@ async def get_deposit_proof_url(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Foto bukti pada setoran ini belum tersimpan.",
         )
-    return {"signed_url": await create_signed_proof_url(proof_path)}
+    return {"signed_url": await create_signed_proof_url(proof_path), "expires_in": 3600}
 
 
 @router.post("/submit", response_model=DepositResponse, status_code=status.HTTP_201_CREATED)

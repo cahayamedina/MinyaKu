@@ -157,6 +157,7 @@ async def update_user_account(
         no_hp=req.no_hp,
         active=req.active,
         reset_first_login=req.reset_first_login,
+        initial_password=req.initial_password,
         reason=req.reason,
     )
     await write_audit_log(

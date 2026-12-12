@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 from fastapi import HTTPException, status
 
 from core.config import SUPABASE_URL
-from core.database import supabase_headers, supabase_request
+from core.database import supabase_fetch_all, supabase_headers, supabase_request
 from schemas.finance_schema import CreateFinanceTransactionRequest
 from services.handover_service import _fetch_user_names_map, sanitize_proof_path
 
@@ -70,19 +70,11 @@ async def _query_finance_rows(
     if date_filters:
         params["and"] = f"({','.join(date_filters)})"
 
-    resp = await supabase_request(
-        "GET",
+    return await supabase_fetch_all(
         f"{SUPABASE_URL}/rest/v1/dana_program",
-        headers=supabase_headers(),
         params=params,
+        error_detail="Gagal mengambil data transaksi dana program.",
     )
-    if resp.status_code != 200:
-        _log_db_error("_query_finance_rows", resp.text)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Gagal mengambil data transaksi dana program.",
-        )
-    return resp.json()
 
 
 def _build_summary(rows: List[dict]) -> dict:
@@ -209,7 +201,9 @@ async def create_finance_transaction_record(
             detail="Alasan koreksi wajib diisi (minimal 3 karakter) untuk kategori 'Koreksi Tercatat' (FR-09).",
         )
 
-    safe_proof = sanitize_proof_path(req.proof_path)
+    safe_proof = sanitize_proof_path(
+        req.proof_path, allowed_prefixes=("FINANCE", "DINAS", "SEMBAKO")
+    )
     now = datetime.now(timezone.utc)
     tx_id = f"FIN-{now.year}-{secrets.token_hex(4).upper()}"
 

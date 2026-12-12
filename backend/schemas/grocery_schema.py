@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 
 class GroceryPurchaseItemInput(BaseModel):
     item_name: str = Field(..., min_length=1, max_length=120)
-    quantity: float = Field(..., gt=0)
+    quantity: float = Field(..., gt=0, le=100_000)
     unit: str = Field(..., min_length=1, max_length=30)
-    unit_price_rp: int = Field(..., ge=0)
+    unit_price_rp: int = Field(..., ge=0, le=1_000_000_000)
 
 
 class GroceryPurchaseItemResponse(BaseModel):
@@ -62,15 +62,15 @@ class GroceryPurchaseListResponse(BaseModel):
 
 class PackageCompositionItemSchema(BaseModel):
     item_name: str = Field(..., min_length=1, max_length=120)
-    quantity_per_package: float = Field(..., gt=0)
+    quantity_per_package: float = Field(..., gt=0, le=10_000)
     unit: str = Field(..., min_length=1, max_length=30)
 
 
 class CreateGroceryDistributionRequest(BaseModel):
     distribution_date: date
     location: str = Field(..., min_length=1, max_length=150)
-    package_count: int = Field(..., gt=0)
-    recipient_count: Optional[int] = Field(default=None, gt=0)
+    package_count: int = Field(..., gt=0, le=100_000)
+    recipient_count: Optional[int] = Field(default=None, gt=0, le=100_000)
     recipient_note: str = Field(..., min_length=1, max_length=500)
     composition_snapshot: List[PackageCompositionItemSchema] = Field(..., min_length=1)
     proof_path: str = Field(..., min_length=5, max_length=255)

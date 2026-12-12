@@ -30,7 +30,7 @@ JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "720"))
 SETUP_TOKEN_EXPIRE_MINUTES = int(os.getenv("SETUP_TOKEN_EXPIRE_MINUTES", "15"))
 
-ENV = os.getenv("ENV", "development").strip().lower()
+ENV = (os.getenv("ENV") or os.getenv("VERCEL_ENV") or "development").strip().lower()
 ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(

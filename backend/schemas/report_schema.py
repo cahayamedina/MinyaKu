@@ -58,6 +58,7 @@ class AuditLogItemResponse(BaseModel):
 
 
 class AuditLogListResponse(BaseModel):
+    total_count: int
     total_returned: int
     limit: int
     offset: int

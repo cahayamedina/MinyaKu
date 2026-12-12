@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 
 from core.security import check_rate_limit, get_current_user
+from schemas.common_schema import SignedProofUrlResponse, UploadProofResponse
 from schemas.handover_schema import (
     ConfirmHandoverFundRequest,
     CreateHandoverRequest,
@@ -52,7 +53,7 @@ async def list_handovers(current_user: dict = Depends(get_current_user)):
     return await list_handovers_with_summary()
 
 
-@router.post("/upload-proof")
+@router.post("/upload-proof", response_model=UploadProofResponse)
 async def upload_handover_proof(
     request: Request,
     file: UploadFile = File(...),
@@ -74,7 +75,7 @@ async def upload_handover_proof(
     )
 
 
-@router.get("/{handover_id}/proof-url")
+@router.get("/{handover_id}/proof-url", response_model=SignedProofUrlResponse)
 async def get_handover_proof_url(
     handover_id: str,
     current_user: dict = Depends(get_current_user),
@@ -96,8 +97,8 @@ async def get_handover_proof_url(
             detail="Bukti transaksi belum tersedia pada catatan ini.",
         )
     if not proof_path.startswith("DINAS/"):
-        return {"signed_url": None, "proof_file_name": proof_path}
-    return {"signed_url": await create_signed_proof_url(proof_path)}
+        return {"signed_url": None, "expires_in": None, "proof_file_name": proof_path}
+    return {"signed_url": await create_signed_proof_url(proof_path), "expires_in": 3600}
 
 
 @router.post("", response_model=HandoverResponse, status_code=status.HTTP_201_CREATED)

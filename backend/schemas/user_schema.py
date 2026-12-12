@@ -11,7 +11,6 @@ class UserPublicResponse(BaseModel):
     no_hp: Optional[str] = None
     is_first_login: bool
     privacy_show_name: bool = True
-    saldo_rupiah: int = 0
     total_liter: float = 0.0
     active: bool = True
 
@@ -77,6 +76,12 @@ class AdminUpdateUserRequest(BaseModel):
         default=None,
         description="Jika True, reset PIN dan wajibkan login pertama ulang serta hanguskan sesi aktif",
     )
+    initial_password: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description="Opsional (wajib bersama reset_first_login=True): perbarui password awal (Nama Depan KK)",
+    )
     reason: str = Field(
         ...,
         min_length=3,
@@ -101,7 +106,6 @@ def to_public_user(row: dict) -> UserPublicResponse:
         no_hp=row.get("no_hp"),
         is_first_login=bool(row.get("is_first_login", False)),
         privacy_show_name=bool(row.get("privacy_show_name", True)),
-        saldo_rupiah=int(row.get("saldo_rupiah") or 0),
         total_liter=float(row.get("total_liter") or 0.0),
         active=bool(row.get("active", True)),
     )

@@ -48,11 +48,14 @@ def _parse_locked_until(val: str | None) -> datetime | None:
 
 
 @router.get("/check-username/{username}", response_model=CheckUsernameResponse)
-async def check_username_status(username: str):
+async def check_username_status(username: str, request: Request):
     """
     Hanya mengembalikan apakah UI perlu menampilkan numpad PIN 6 digit atau tidak,
     tanpa membocorkan nama lengkap, role, RT, atau status aktivasi akun.
+    Dilengkapi rate limiting untuk mencegah pemindaian massal (REV-15).
     """
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"check-username:{client_ip}", max_attempts=60, window_seconds=300)
     clean = username.strip()
     if not USERNAME_REGEX.match(clean):
         return CheckUsernameResponse(use_pin_pad=False)
@@ -235,6 +238,24 @@ async def setup_first_pin(
             detail="Super Admin RW tidak memerlukan setup PIN perdana.",
         )
 
+    if not user.get("active", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akun Anda sedang dinonaktifkan oleh Pengurus RW.",
+        )
+
+    if int(payload.get("tv", 1)) != int(user.get("token_version") or 1):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token pembuatan PIN sudah tidak berlaku. Silakan login kembali.",
+        )
+
+    if not user.get("is_first_login", False):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="PIN perdana untuk akun ini sudah pernah dibuat. Silakan login menggunakan PIN Anda.",
+        )
+
     updated_user = await update_user_pin(user_id, new_pin, user)
     await write_audit_log(
         actor_id=user_id,
@@ -271,14 +292,40 @@ async def change_pin(
     request: Request,
     current_user: dict = Depends(get_current_user),
 ):
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(
+        f"change-pin:{current_user['id']}:{client_ip}",
+        max_attempts=10,
+        window_seconds=300,
+    )
+
     current_pin = (current_user.get("pin") or "").strip()
-    if current_pin and not verify_secret(req.current_pin.strip(), current_pin):
+    current_pwd = (current_user.get("password") or "").strip()
+    candidate = req.current_pin.strip()
+
+    if current_pin:
+        is_valid_current = verify_secret(candidate, current_pin)
+    elif current_pwd:
+        is_valid_current = verify_secret(candidate, current_pwd)
+    else:
+        is_valid_current = False
+
+    if not is_valid_current:
+        await write_audit_log(
+            actor_id=current_user["id"],
+            actor_role=current_user["role"],
+            action="CHANGE_PIN_FAILED",
+            target_table="users",
+            target_id=str(current_user["id"]),
+            reason="Gagal mengganti PIN karena kredensial saat ini tidak sesuai",
+            ip_address=client_ip,
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="PIN saat ini yang Anda masukkan tidak sesuai.",
         )
 
-    await update_user_pin(current_user["id"], req.new_pin.strip(), current_user)
+    updated_user = await update_user_pin(current_user["id"], req.new_pin.strip(), current_user)
     await write_audit_log(
         actor_id=current_user["id"],
         actor_role=current_user["role"],
@@ -286,6 +333,16 @@ async def change_pin(
         target_table="users",
         target_id=str(current_user["id"]),
         reason="Pengguna mengganti PIN pribadi",
-        ip_address=request.client.host if request.client else None,
+        ip_address=client_ip,
     )
-    return {"ok": True, "message": "PIN pribadi Anda berhasil diperbarui."}
+    access_token = create_jwt_token(
+        user=updated_user,
+        scope="access",
+        expires_minutes=ACCESS_TOKEN_EXPIRE_MINUTES,
+    )
+    return {
+        "ok": True,
+        "message": "PIN pribadi Anda berhasil diperbarui.",
+        "access_token": access_token,
+        "token_type": "bearer",
+    }

@@ -8,7 +8,7 @@ import httpx
 from fastapi import HTTPException, status
 
 from core.config import SUPABASE_KEY, SUPABASE_URL
-from core.database import supabase_headers, supabase_request
+from core.database import supabase_fetch_all, supabase_headers, supabase_request
 
 STORAGE_BUCKET = "bukti-setoran"
 ALLOWED_IMAGE_TYPES = {
@@ -146,15 +146,12 @@ async def list_deposits_for_user(
     if status_filter:
         params["status"] = f"eq.{status_filter}"
 
-    resp = await supabase_request(
-        "GET",
+    rows = await supabase_fetch_all(
         f"{SUPABASE_URL}/rest/v1/setoran",
-        headers=supabase_headers(),
         params=params,
+        error_detail=DB_UNAVAILABLE_MESSAGE,
     )
-    if resp.status_code != 200:
-        raise _db_error("list_deposits_for_user", resp.text)
-    return [_db_row_to_response(r) for r in resp.json()]
+    return [_db_row_to_response(r) for r in rows]
 
 
 async def find_deposit_by_id(deposit_id: str) -> Optional[Dict]:

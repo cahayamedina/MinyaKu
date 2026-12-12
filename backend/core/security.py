@@ -17,6 +17,11 @@ _RATE_LIMIT_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
 
 def check_rate_limit(key: str, max_attempts: int = 15, window_seconds: int = 300) -> None:
+    """
+    Rate limiter sliding-window in-memory per instance proses.
+    Catatan production (serverless Vercel): state disimpan di memori container hangat,
+    sehingga untuk proteksi lintas-instance skala besar dapat ditingkatkan ke Redis/Upstash.
+    """
     now = time.monotonic()
     bucket = _RATE_LIMIT_BUCKETS[key]
     cutoff = now - window_seconds

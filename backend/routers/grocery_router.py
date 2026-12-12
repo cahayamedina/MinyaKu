@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
 from core.security import check_rate_limit, get_current_user
+from schemas.common_schema import SignedProofUrlResponse, UploadProofResponse
 from schemas.grocery_schema import (
     CreateGroceryDistributionRequest,
     CreateGroceryPurchaseRequest,
@@ -38,26 +39,20 @@ def _require_super_admin_rw(current_user: dict) -> None:
         )
 
 
-@router.post("/upload-proof")
+@router.post("/upload-proof", response_model=UploadProofResponse)
 async def upload_grocery_proof(
     request: Request,
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user),
 ):
     _require_super_admin_rw(current_user)
-    client_ip = request.client.host if request.client else "unknown"
     check_rate_limit(
-        f"upload_grocery_proof:{current_user['id']}:{client_ip}",
-        max_attempts=15,
+        f"upload-grocery:{current_user['id']}",
+        max_attempts=20,
         window_seconds=300,
     )
 
     content = await file.read(MAX_PROOF_BYTES + 1)
-    if len(content) > MAX_PROOF_BYTES:
-        raise HTTPException(
-            status_code=400, detail="Ukuran file maksimal 2 MB."
-        )
-
     return await upload_proof_to_storage(
         current_user=current_user,
         filename=file.filename or "bukti_sembako.jpg",
@@ -95,7 +90,7 @@ async def create_grocery_purchase(
     return created
 
 
-@router.get("/purchases/{purchase_id}/proof-url")
+@router.get("/purchases/{purchase_id}/proof-url", response_model=SignedProofUrlResponse)
 async def get_grocery_purchase_proof_url(
     purchase_id: str,
     current_user: dict = Depends(get_current_user),
@@ -112,6 +107,8 @@ async def get_grocery_purchase_proof_url(
             status_code=404,
             detail="Nota atau foto bukti pembelian belum diunggah.",
         )
+    if not proof_path.startswith("SEMBAKO/"):
+        return {"signed_url": None, "expires_in": None, "proof_file_name": proof_path}
     signed_url = await create_signed_proof_url(proof_path, expires_in=3600)
     return {"signed_url": signed_url, "expires_in": 3600}
 
@@ -146,7 +143,7 @@ async def create_grocery_distribution(
     return created
 
 
-@router.get("/distributions/{distribution_id}/proof-url")
+@router.get("/distributions/{distribution_id}/proof-url", response_model=SignedProofUrlResponse)
 async def get_grocery_distribution_proof_url(
     distribution_id: str,
     current_user: dict = Depends(get_current_user),
@@ -163,6 +160,8 @@ async def get_grocery_distribution_proof_url(
             status_code=404,
             detail="Foto bukti distribusi belum diunggah.",
         )
+    if not proof_path.startswith("SEMBAKO/"):
+        return {"signed_url": None, "expires_in": None, "proof_file_name": proof_path}
     signed_url = await create_signed_proof_url(proof_path, expires_in=3600)
     return {"signed_url": signed_url, "expires_in": 3600}
 

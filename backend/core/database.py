@@ -1,6 +1,7 @@
 import os
 import socket
-from typing import Optional
+import sys
+from typing import List, Optional
 
 import httpx
 from fastapi import HTTPException, status
@@ -65,8 +66,54 @@ async def supabase_request(
                 json=json,
             )
     except httpx.RequestError as exc:
+        print(f"[DB CONNECTION ERROR] {method} {url}: {exc}", file=sys.stderr)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Koneksi ke server Supabase terputus atau gagal melakukan resolusi DNS: {exc}",
+            detail="Layanan database sedang tidak dapat dijangkau. Silakan coba beberapa saat lagi.",
         )
+
+
+async def supabase_fetch_all(
+    url: str,
+    *,
+    params: Optional[dict] = None,
+    page_size: int = 1000,
+    max_pages: int = 50,
+    error_detail: str = "Gagal mengambil data dari layanan database.",
+) -> List[dict]:
+    """
+    Membaca seluruh baris dari endpoint PostgREST Supabase secara bertahap (paginasi
+    limit/offset) agar tidak terpotong batas bawaan 1.000 baris pada agregasi.
+    Jika jumlah baris < page_size, hanya melakukan 1 kali request HTTP.
+    """
+    base_params = dict(params or {})
+    all_rows: List[dict] = []
+    offset = 0
+
+    for _ in range(max_pages):
+        page_params = {
+            **base_params,
+            "limit": str(page_size),
+            "offset": str(offset),
+        }
+        resp = await supabase_request(
+            "GET",
+            url,
+            headers=supabase_headers(),
+            params=page_params,
+        )
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=error_detail,
+            )
+        batch = resp.json()
+        if not isinstance(batch, list):
+            break
+        all_rows.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+
+    return all_rows
 

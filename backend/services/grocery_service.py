@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
+import secrets
 from typing import Any, Dict, List, Optional
 import uuid
 
 from fastapi import HTTPException
 
 from core.config import SUPABASE_URL
-from core.database import supabase_headers, supabase_request
+from core.database import supabase_fetch_all, supabase_headers, supabase_request
 from schemas.grocery_schema import (
     CreateGroceryDistributionRequest,
     CreateGroceryPurchaseRequest,
@@ -127,13 +128,11 @@ async def list_purchases_with_summary() -> GroceryPurchaseListResponse:
         "select": "id,purchase_date,supplier_name,items,total_transaction_rp,received_confirmed,proof_path,notes,recorded_by_id,created_at",
         "order": "purchase_date.desc,created_at.desc",
     }
-    resp = await supabase_request("GET", url, headers=supabase_headers(), params=params)
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=500, detail="Gagal mengambil data pembelian sembako."
-        )
-
-    rows = resp.json()
+    rows = await supabase_fetch_all(
+        url,
+        params=params,
+        error_detail="Gagal mengambil data pembelian sembako.",
+    )
     users_map = await _fetch_user_names_map()
     purchases = [_map_purchase_row(row, users_map) for row in rows]
 
@@ -181,7 +180,7 @@ async def create_grocery_purchase_record(
     if not supplier_name:
         raise HTTPException(status_code=400, detail="Nama pemasok/toko wajib diisi.")
 
-    proof_path = sanitize_proof_path(req.proof_path)
+    proof_path = sanitize_proof_path(req.proof_path, allowed_prefixes=("SEMBAKO",))
     notes = req.notes.strip() if req.notes and req.notes.strip() else None
 
     computed_items: List[Dict[str, Any]] = []
@@ -236,8 +235,9 @@ async def create_grocery_purchase_record(
         item_labels = ", ".join(
             f"{i['item_name']} ({i['quantity']:g} {i['unit']})" for i in computed_items
         )
+        finance_id = f"FIN-{datetime.now(timezone.utc).year}-{secrets.token_hex(4).upper()}"
         finance_payload = {
-            "id": _generate_record_id("DANA"),
+            "id": finance_id,
             "transaction_date": req.purchase_date.isoformat(),
             "type": "PENGELUARAN",
             "category": "Pembelian Sembako",
@@ -278,13 +278,11 @@ async def list_distributions_with_summary() -> GroceryDistributionListResponse:
         "select": "id,distribution_date,location,package_count,recipient_count,recipient_note,composition_snapshot,proof_path,notes,recorded_by_id,created_at",
         "order": "distribution_date.desc,created_at.desc",
     }
-    resp = await supabase_request("GET", url, headers=supabase_headers(), params=params)
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=500, detail="Gagal mengambil data distribusi sembako."
-        )
-
-    rows = resp.json()
+    rows = await supabase_fetch_all(
+        url,
+        params=params,
+        error_detail="Gagal mengambil data distribusi sembako.",
+    )
     users_map = await _fetch_user_names_map()
     distributions = [_map_distribution_row(row, users_map) for row in rows]
 
@@ -322,7 +320,7 @@ async def create_grocery_distribution_record(
             status_code=400, detail="Lokasi dan catatan penerima wajib diisi."
         )
 
-    proof_path = sanitize_proof_path(req.proof_path)
+    proof_path = sanitize_proof_path(req.proof_path, allowed_prefixes=("SEMBAKO",))
     notes = req.notes.strip() if req.notes and req.notes.strip() else None
 
     snapshot_items: List[Dict[str, Any]] = []

@@ -7,7 +7,7 @@ import bcrypt
 from fastapi import HTTPException, status
 
 from core.config import SUPABASE_URL
-from core.database import supabase_headers, supabase_request
+from core.database import supabase_fetch_all, supabase_headers, supabase_request
 
 USERNAME_REGEX = re.compile(r"^[A-Za-z0-9_-]{2,30}$")
 
@@ -57,32 +57,20 @@ async def fetch_user_by_id(user_id: int) -> Optional[dict]:
 
 async def fetch_all_users() -> List[dict]:
     url = f"{SUPABASE_URL}/rest/v1/users"
-    params = {"select": "*", "order": "id.asc"}
-    resp = await supabase_request("GET", url, headers=supabase_headers(), params=params)
-    if resp.status_code != 200:
-        _log_db_error("fetch_all_users", resp.text)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Gagal mengambil daftar akun pengguna.",
-        )
-    return resp.json()
+    return await supabase_fetch_all(
+        url,
+        params={"select": "*", "order": "id.asc"},
+        error_detail="Gagal mengambil daftar akun pengguna.",
+    )
 
 
 async def fetch_users_by_rt(rt: str) -> List[dict]:
     url = f"{SUPABASE_URL}/rest/v1/users"
-    params = {
-        "rt": f"eq.{rt}",
-        "select": "*",
-        "order": "id.asc",
-    }
-    resp = await supabase_request("GET", url, headers=supabase_headers(), params=params)
-    if resp.status_code != 200:
-        _log_db_error("fetch_users_by_rt", resp.text)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Gagal mengambil daftar akun warga RT.",
-        )
-    return resp.json()
+    return await supabase_fetch_all(
+        url,
+        params={"rt": f"eq.{rt}", "select": "*", "order": "id.asc"},
+        error_detail="Gagal mengambil daftar akun warga RT.",
+    )
 
 
 async def update_user_pin(user_id: int, new_pin: str, fallback_user: dict) -> dict:
@@ -248,6 +236,7 @@ async def admin_update_user_account(
     no_hp: Optional[str] = None,
     active: Optional[bool] = None,
     reset_first_login: Optional[bool] = None,
+    initial_password: Optional[str] = None,
     reason: str,
 ) -> tuple[dict, str, str]:
     clean_reason = reason.strip()
@@ -269,10 +258,17 @@ async def admin_update_user_account(
         or rt is not None
         or active is False
         or reset_first_login is True
+        or initial_password is not None
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Akun Super Admin RW tidak dapat diubah role, wilayah RT, direset, atau dinonaktifkan melalui endpoint ini.",
+        )
+
+    if initial_password is not None and reset_first_login is not True:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Pembaruan initial_password wajib disertai reset_first_login=true agar pengguna melakukan aktivasi ulang.",
         )
 
     update_body: dict = {}
@@ -323,6 +319,17 @@ async def admin_update_user_account(
         update_body["locked_until"] = None
         revoke_tokens = True
         changed_notes.append("reset_first_login=true")
+        if initial_password is not None:
+            clean_initial = initial_password.strip()
+            if not clean_initial:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Password awal (initial_password) tidak boleh kosong.",
+                )
+            update_body["password"] = bcrypt.hashpw(
+                clean_initial.lower().encode("utf-8"), bcrypt.gensalt()
+            ).decode("utf-8")
+            changed_notes.append("initial_password=[UPDATED]")
 
     if not changed_notes:
         raise HTTPException(

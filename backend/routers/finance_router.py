@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 
 from core.security import check_rate_limit, get_current_user
+from schemas.common_schema import SignedProofUrlResponse, UploadProofResponse
 from schemas.finance_schema import (
     CreateFinanceTransactionRequest,
     FinanceCategory,
@@ -86,7 +87,7 @@ async def list_program_finance_transactions(
     )
 
 
-@router.post("/upload-proof")
+@router.post("/upload-proof", response_model=UploadProofResponse)
 async def upload_finance_proof(
     request: Request,
     file: UploadFile = File(...),
@@ -107,7 +108,7 @@ async def upload_finance_proof(
     )
 
 
-@router.get("/transactions/{tx_id}/proof-url")
+@router.get("/transactions/{tx_id}/proof-url", response_model=SignedProofUrlResponse)
 async def get_finance_proof_url(
     tx_id: str,
     current_user: dict = Depends(get_current_user),
@@ -129,8 +130,8 @@ async def get_finance_proof_url(
             detail="Bukti transaksi belum tersedia.",
         )
     if not proof_path.startswith(("FINANCE/", "DINAS/", "SEMBAKO/")):
-        return {"signed_url": None, "proof_file_name": proof_path}
-    return {"signed_url": await create_signed_proof_url(proof_path)}
+        return {"signed_url": None, "expires_in": None, "proof_file_name": proof_path}
+    return {"signed_url": await create_signed_proof_url(proof_path), "expires_in": 3600}
 
 
 @router.post(
