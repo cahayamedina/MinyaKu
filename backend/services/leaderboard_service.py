@@ -3,7 +3,7 @@ import sys
 from fastapi import HTTPException, status
 
 from core.config import SUPABASE_URL
-from core.database import supabase_headers, supabase_request
+from core.database import supabase_fetch_all
 
 RT_CODES = ["RT 01", "RT 02", "RT 03", "RT 04", "RT 05", "RT 06", "RT 07"]
 
@@ -19,15 +19,11 @@ async def fetch_rt_leaderboard() -> dict:
         "active": "eq.true",
         "select": "rt,total_liter",
     }
-    resp = await supabase_request("GET", url, headers=supabase_headers(), params=params)
-    if resp.status_code != 200:
-        print(f"[DB ERROR] fetch_rt_leaderboard: {resp.text}", file=sys.stderr)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Gagal mengambil data leaderboard dari database.",
-        )
-
-    rows = resp.json()
+    rows = await supabase_fetch_all(
+        url,
+        params={**params, "order": "id.asc"},
+        error_detail="Gagal mengambil data leaderboard dari database.",
+    )
 
     buckets = {
         rt: {

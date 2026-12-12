@@ -391,7 +391,8 @@ Ketentuan Autentikasi & PIN:
 - Pengguna login menggunakan identitas akun yang telah terdaftar dan Password awal / PIN.
 - Sistem memvalidasi kredensial berdasarkan akun dan role pengguna di database serta menerbitkan JWT.
 - Sesi login tetap tersimpan selama pengguna tidak menekan Log Out, dan dibersihkan sepenuhnya saat Log Out.
-- Sistem menyediakan fitur untuk mengganti PIN.
+- Sistem menyediakan fitur untuk mengganti PIN (`PUT /api/auth/change-pin`) dengan *rate limiting*, verifikasi kredensial lama wajib, pencatatan audit log, dan penerbitan `access_token` baru.
+- Token pembuatan PIN perdana (`POST /api/auth/setup-pin`) bersifat sekali pakai (*anti-replay* via validasi `active`, `is_first_login`, dan `token_version`), dan seluruh endpoint autentikasi (`check-username`, `login`, `setup-pin`, `change-pin`) dilindungi *rate limiting*.
 - Menu, halaman, dan data yang dapat diakses menyesuaikan role.
 - Akses langsung ke endpoint yang tidak berwenang harus ditolak oleh backend (`401`/`403`).
 
@@ -532,9 +533,25 @@ otomatis, sistem harus memberi peringatan dan meminta konfirmasi yang
 
 berwenang.
 
-Penyerahan minyak dan penerimaan dana perlu dapat dicatat secara
+Penyerahan minyak dan penerimaan dana perlu dapat dicatat secara terpisah jika dana belum diterima pada saat minyak diserahkan.
 
-terpisah jika dana belum diterima pada saat minyak diserahkan.
+**Kontrak API Backend & Panduan Integrasi Frontend (`FR-08` — Khusus `SUPER_ADMIN_RW`):**
+
+Seluruh endpoint di bawah mewajibkan header `Authorization: Bearer <access_token>` milik `SUPER_ADMIN_RW` (`WARGA` & `ADMIN_RT` otomatis ditolak backend dengan `403 Forbidden`):
+
+1. **`GET /api/handovers`** — Mengambil ringkasan stok minyak RW & daftar penyerahan:
+   - Response: `{ summary: { total_verified_volume_liters, total_handed_over_volume_liters, remaining_recorded_volume_liters }, items: [...] }`.
+   - Frontend (`/rw/penyerahan`) memakai `summary` untuk KPI terpisah (Terkumpul vs Diserahkan vs Sisa Stok) dan `items` untuk tabel riwayat.
+2. **`POST /api/handovers/upload-proof`** — Unggah foto bukti serah terima / transfer (`multipart/form-data`, field `file`, JPG/PNG/WEBP maks. 2 MB) ke bucket private `bukti-setoran` folder `DINAS/`:
+   - Response: `{ proof_file_name, proof_path }`. Simpan `proof_path` untuk dikirim ke `POST /api/handovers` atau `PATCH /confirm-fund`.
+3. **`GET /api/handovers/{handover_id}/proof-url`** — Mengambil *Signed URL* sementara (`{ signed_url }`) untuk menampilkan pratinjau foto berita acara/transfer di modal Frontend.
+4. **`POST /api/handovers`** — Mencatat penyerahan minyak ke dinas:
+   - Body JSON: `{ handover_date: "YYYY-MM-DD", agency_name?: string, volume_liters: number (>0), fund_status: "Belum Diterima" | "Sudah Diterima", fund_received_rp: number (>=0), fund_received_date?: "YYYY-MM-DD", proof_path: string, notes?: string, force_override_stock_warning: boolean }`.
+   - **Handling `409 Conflict` di Frontend:** Jika `volume_liters > remaining_recorded_volume_liters` dan `force_override_stock_warning` masih `false`, backend membalas `409`. Frontend harus menampilkan modal konfirmasi peringatan stok kepada Super Admin RW, lalu mengirim ulang request yang sama dengan `force_override_stock_warning: true`.
+   - Jika `fund_status === "Sudah Diterima"` (`fund_received_rp > 0`), backend otomatis mencatat `DANA_MASUK` ke `public.dana_program` dan `public.audit_logs`.
+5. **`PATCH /api/handovers/{handover_id}/confirm-fund`** — Mencatat dana susulan untuk penyerahan yang sebelumnya berstatus `"Belum Diterima"`:
+   - Body JSON: `{ fund_received_rp: number (>0), fund_received_date: "YYYY-MM-DD", proof_path: string, notes?: string }`.
+   - Backend memperbarui status menjadi `"Sudah Diterima"`, otomatis mencatat `DANA_MASUK` ke `public.dana_program` + `public.audit_logs`, dan menolak pengajuan ganda dengan `409 Conflict`.
 
 ### FR-09 --- Dana program
 
@@ -565,6 +582,26 @@ Saldo ini bukan pengganti rekonsiliasi dengan rekening atau kas nyata.
 **- Admin RT:** Dapat melihat ringkasan neraca dana program sebagai bentuk transparansi pengelolaan dana.
 
 **- Super Admin:** Dapat melihat seluruh rincian transaksi, mencatat pemasukan dan pengeluaran dana program serta mengelola data dana program
+
+**Kontrak API Backend & Panduan Integrasi Frontend (`FR-09` — Dana Program):**
+
+Seluruh endpoint wajib menyertakan header `Authorization: Bearer <access_token>`:
+
+1. **`GET /api/finance/summary`** *(Akses: `WARGA`, `ADMIN_RT`, dan `SUPER_ADMIN_RW`)*:
+   - Query opsional: `period=YYYY-MM` (misal `2026-12`), atau `start_date=YYYY-MM-DD` & `end_date=YYYY-MM-DD`.
+   - Response: `{ total_dana_masuk_rp, total_pengeluaran_rp, saldo_dana_tercatat_rp, income_transactions_count, expense_transactions_count, expense_by_category: [{ category, total_rp, tx_count, percentage }], note }`.
+   - Frontend (`/warga/dana`, `/rt/dana`, dan `ProgramFinanceSummaryView.tsx`) **wajib** mengambil data ringkasan neraca dari endpoint ini (bukan menghitung dari data lokal) tanpa menampilkan daftar transaksi individual.
+2. **`GET /api/finance/transactions`** *(Khusus `SUPER_ADMIN_RW`; `WARGA` & `ADMIN_RT` ditolak `403 Forbidden`)*:
+   - Query opsional: `type=DANA_MASUK|PENGELUARAN`, `category=...`, `period=YYYY-MM`, `start_date`, `end_date`.
+   - Response: `{ summary: {...}, items: [...] }`.
+   - Frontend (`/rw/dana`) memakai `summary` untuk KPI dan `items` untuk tabel riwayat transaksi terperinci.
+3. **`POST /api/finance/upload-proof`** *(Khusus `SUPER_ADMIN_RW`)*:
+   - Unggah foto nota/bukti (`multipart/form-data`, field `file`, JPG/PNG/WEBP maks. 2 MB) ke bucket private `bukti-setoran` folder `FINANCE/`. Mengembalikan `{ proof_file_name, proof_path }`.
+4. **`GET /api/finance/transactions/{tx_id}/proof-url`** *(Khusus `SUPER_ADMIN_RW`)*:
+   - Mengambil *Signed URL* sementara (`{ signed_url }`) untuk menampilkan pratinjau foto bukti transaksi di modal Frontend.
+5. **`POST /api/finance/transactions`** *(Khusus `SUPER_ADMIN_RW`)*:
+   - Body JSON: `{ transaction_date: "YYYY-MM-DD", type: "DANA_MASUK" | "PENGELUARAN", category: "Penerimaan Dinas Kebersihan" | "Pembelian Sembako" | "Operasional Penunjang" | "Koreksi Tercatat", amount_rp: number (>0), description: string, reference_id?: string, proof_path: string, correction_reason?: string }`.
+   - **Validasi Koreksi:** Jika `category === "Koreksi Tercatat"`, Frontend wajib menyediakan input `correction_reason` (min. 3 karakter; backend menolak `400` jika kosong). Backend otomatis mencatat ke `public.audit_logs`.
 
 ### FR-10 --- Pembelian sembako
 
@@ -604,6 +641,30 @@ pencatatan. - Bukti foto/dokumen bila tersedia. - Catatan.
 
 Ketentuan: - Jumlah paket yang didistribusikan harus lebih dari 0 dan menggunakan komposisi paket standar yang aktif saat distribusi dicatat. - Sistem menyimpan snapshot komposisi paket standar pada setiap catatan distribusi. - Sistem menampilkan total paket yang telah didistribusikan beserta riwayat penyaluran kepada satpam. - Data historis distribusi harus tetap dapat ditelusuri tanpa validasi atau pengurangan stok inventaris per item.
 
+#### Kontrak API Backend & Panduan Integrasi Frontend (`FR-10` s/d `FR-12`)
+
+Seluruh endpoint di bawah ini sudah diimplementasikan pada backend (`backend/routers/grocery_router.py`) dan **hanya dapat diakses oleh role `SUPER_ADMIN_RW`** (`403 Forbidden` untuk `WARGA` & `ADMIN_RT`):
+
+1. **Upload Bukti Nota Pembelian / Foto Distribusi (`POST /api/groceries/upload-proof`)**
+   - `multipart/form-data` dengan field `file` (JPEG/PNG/WEBP, maks. 2 MB; tersimpan di folder `SEMBAKO/` pada bucket `bukti-setoran`).
+   - Response `200`: `{ "proof_file_name": "...", "proof_path": "SEMBAKO/YYYY/MM/USR<id>_<timestamp>_<hex>.<ext>" }`.
+2. **Daftar Pembelian & Ringkasan Harga (`GET /api/groceries/purchases`)**
+   - Response `200`: `{ "summary": { "total_transactions", "total_spent_rp", "latest_unit_prices": [{ "item_name", "unit", "unit_price_rp", "purchase_date" }] }, "purchases": [...] }`.
+   - Frontend dapat memanfaatkan `summary.latest_unit_prices` untuk menghitung estimasi biaya per paket standar di UI (`FR-11`).
+3. **Catat Pembelian Sembako (`POST /api/groceries/purchases` -> `201`)**
+   - Body JSON: `{ "purchase_date": "YYYY-MM-DD", "supplier_name": "...", "items": [{ "item_name", "quantity" (<= 100000), "unit", "unit_price_rp" (<= 1000000000) }], "received_confirmed": true, "proof_path": "...", "notes": "..." }`.
+   - Backend menghitung ulang `total_price_rp` per item & `total_transaction_rp`, menyimpan ke `public.pembelian_sembako`, **otomatis menambahkan transaksi `PENGELUARAN` (`id: "FIN-..."`, `category: "Pembelian Sembako"`, `reference_id: <purchase_id>`) ke `public.dana_program`** (pengeluaran langsung tercatat saat transaksi dibayar; `received_confirmed` menandai status penerimaan fisik barang), dan mencatat ke `public.audit_logs`.
+4. **Signed URL Bukti Pembelian (`GET /api/groceries/purchases/{purchase_id}/proof-url`)**
+   - Response `200`: `{ "signed_url": "...", "expires_in": 3600 }` (atau `{ "signed_url": null, "proof_file_name": "..." }` bila bukti berupa nama berkas teks non-storage). Path bukti pada `POST /purchases` & `POST /distributions` divalidasi ketat harus berformat folder `SEMBAKO/YYYY/MM/USR...` atau nama berkas polos aman tanpa `/` maupun `..`.
+5. **Daftar Distribusi & Ringkasan Penyaluran (`GET /api/groceries/distributions`)**
+   - Response `200`: `{ "summary": { "total_sessions", "total_packages_distributed", "total_recipients" }, "distributions": [...] }`.
+6. **Catat Distribusi Sembako (`POST /api/groceries/distributions` -> `201`)**
+   - Body JSON: `{ "distribution_date": "YYYY-MM-DD", "location": "...", "package_count": <int > 0>, "recipient_count": <opsional, default = package_count>, "recipient_note": "...", "composition_snapshot": [{ "item_name", "quantity_per_package", "unit" }], "proof_path": "...", "notes": "..." }`.
+   - Backend menyimpan *immutable* `composition_snapshot` pada `public.distribusi_sembako` **tanpa validasi atau pengurangan stok inventaris per item** (sesuai Bab 9.3), dan mencatat ke `public.audit_logs`.
+7. **Signed URL Bukti Distribusi (`GET /api/groceries/distributions/{distribution_id}/proof-url`)**
+   - Response `200`: `{ "signed_url": "...", "expires_in": 3600 }`.
+- **Catatan Integrasi Frontend (`frontend/src/app/rw/pembelian/page.tsx` & `frontend/src/app/rw/distribusi/page.tsx`):** Ganti mock data/state lokal menjadi panggilan API di atas menggunakan `API_BASE_URL` & header `Authorization: Bearer <token>`. Alur form tambah: panggil `POST /api/groceries/upload-proof` terlebih dahulu untuk mendapatkan `proof_path`, lalu kirim payload JSON ke `POST /api/groceries/purchases` atau `POST /api/groceries/distributions`. Untuk menampilkan estimasi biaya paket standar (`FR-11`), cocokkan item komposisi aktif dengan `summary.latest_unit_prices` dari `GET /api/groceries/purchases`.
+
 ### FR-13 --- Manajemen pengguna
 
 -   Super Admin dapat mengelola akun warga dan tujuh Admin RT.
@@ -616,6 +677,35 @@ Ketentuan: - Jumlah paket yang didistribusikan harus lebih dari 0 dan menggunaka
 
     default.
 
+#### Kontrak API Backend & Panduan Integrasi Frontend (`FR-13` & Profil Mandiri)
+
+Seluruh endpoint manajemen pengguna dan profil mandiri berada di `backend/routers/user_router.py` (ditambah `PUT /api/auth/change-pin` di `auth_router.py`):
+
+1. **Daftar Akun (`GET /api/users`)**
+   - `SUPER_ADMIN_RW` melihat seluruh akun; `ADMIN_RT` hanya melihat akun di RT tugasnya; `WARGA` ditolak (`403`).
+   - Setiap objek `UserPublicResponse` menyertakan `id`, `username`, `nama_lengkap`, `role`, `rt`, `no_hp`, `is_first_login`, `privacy_show_name` (`boolean`), `total_liter`, dan `active`. Field legacy `saldo_rupiah` telah dihapus sepenuhnya dari response backend sesuai Aturan Bisnis #2 *(tim frontend dapat menghapus deklarasi `saldo_rupiah` yang tidak terpakai pada `DbUserPublic` di `frontend/src/app/login/page.tsx`)*.
+2. **Tambah Akun Baru (`POST /api/users` -> `201`)** *(Khusus `SUPER_ADMIN_RW`)*
+   - Body JSON: `{ "username", "password", "nama_lengkap", "role": "WARGA" | "ADMIN_RT", "rt": "RT 01".."RT 07", "no_hp" }`.
+   - Otomatis membuat akun dengan `is_first_login: true`, `pin: null`, dan mencatat `CREATE_USER` ke `public.audit_logs`.
+3. **Edit / Nonaktifkan / Reset Akun (`PATCH /api/users/{user_id}` -> `200`)** *(Khusus `SUPER_ADMIN_RW`)*
+   - Body JSON: `{ "nama_lengkap"?, "role"?, "rt"?, "no_hp"?, "active"?, "reset_first_login"?, "initial_password"?, "reason": "<min 3 karakter, WAJIB>" }`.
+   - Ketentuan keamanan:
+     - Akun `SUPER_ADMIN_RW` dilindungi agar tidak bisa dinonaktifkan/diubah role-nya melalui endpoint ini (`400`).
+     - Jika `initial_password` (Nama Depan KK baru) dikirim, **wajib disertai `reset_first_login: true`** (`400` jika tidak), sehingga akun di-hash ulang dengan `bcrypt` dan diwajibkan aktivasi PIN perdana lagi.
+     - Jika `active` diubah menjadi `false`, atau `role`/`rt` berubah, atau `reset_first_login: true` (lupa PIN), backend otomatis menaikkan `token_version` sehingga sesi JWT lama pengguna langsung hangus (`401`).
+     - Wajib alasan (`reason`) yang tercatat ke `public.audit_logs` (`UPDATE_USER_ACCOUNT`, `DEACTIVATE_USER`, `REACTIVATE_USER`, atau `RESET_USER_PIN`).
+4. **Pembaruan Profil Mandiri (`PATCH /api/users/me/profile` -> `200`)** *(Semua Role: `WARGA`, `ADMIN_RT`, `SUPER_ADMIN_RW`)*
+   - Body JSON: `{ "nama_lengkap"?, "no_hp"?, "privacy_show_name"? }` (minimal 1 kolom diisi).
+   - Ketentuan keamanan: pengguna hanya dapat memperbarui informasi pribadi/privasi dirinya sendiri dan tidak dapat mengubah `role`, `rt`, `active`, atau `total_liter`. Tercatat ke `public.audit_logs` (`UPDATE_OWN_PROFILE`).
+5. **Ganti PIN Mandiri (`PUT /api/auth/change-pin` -> `200`)** *(Semua Role)*
+   - Body JSON: `{ "current_pin", "new_pin" }` (6 digit angka).
+   - Response `200`: `{ "ok": true, "message": "...", "access_token": "<jwt_baru>", "token_type": "bearer" }`.
+   - Karena `token_version` otomatis bertambah (menghanguskan sesi lama di perangkat lain dengan `401`), **frontend wajib mengganti token tersimpan dengan `access_token` baru dari response ini** agar sesi pengguna pada perangkat aktif tetap berjalan mulus tanpa terlempar ke halaman login.
+- **Catatan Integrasi Frontend (`frontend/src/app/rw/pengguna/page.tsx`, `frontend/src/app/warga/profil/page.tsx`, `frontend/src/app/rt/profil/page.tsx`):**
+  - Gunakan `API_BASE_URL` dan header `Authorization: Bearer <token>` untuk menghubungkan daftar/tambah/edit/toggle-aktif akun di `/rw/pengguna` (`GET/POST /api/users`, `PATCH /api/users/{id}` — tampilkan prompt alasan sebelum submit toggle aktif atau ubah RT/role).
+  - Pada `/warga/profil` dan `/rt/profil`, hubungkan form profil ke `PATCH /api/users/me/profile` dan form ganti PIN ke `PUT /api/auth/change-pin`.
+  - Khusus tab/form *Alamat Titik Pengumpulan RT* (`collectionPoints`), karena belum ada tabel khusus di `Bab 9.4` (daftar 7 tabel inti), datanya masih bersifat lokal/statis hingga struktur penyimpanan titik RT dikonfirmasi tim (Bab 14).
+
 ### FR-14 --- Laporan
 
 Sediakan laporan terpisah untuk: - Pengumpulan per RT dan periode. -
@@ -627,6 +717,30 @@ Pembelian sembako. - Distribusi paket.
 Laporan harus memiliki filter dan dapat diekspor bila fitur ekspor
 
 diimplementasikan.
+
+#### Kontrak API Backend & Panduan Integrasi Frontend (`FR-07` & `FR-14`)
+
+Seluruh endpoint di bawah ini berada di `backend/routers/report_router.py` dan **hanya dapat diakses oleh role `SUPER_ADMIN_RW`** (`WARGA` & `ADMIN_RT` ditolak `403 Forbidden`):
+
+1. **Ringkasan Dashboard & Laporan RW (`GET /api/reports/overview` -> `200`)**
+   - Mengembalikan agregasi KPI lengkap untuk Dashboard RW (`frontend/src/app/rw/page.tsx`) tanpa mencampur stok minyak dan dana program:
+     - `oil_balance`: `{ total_verified_volume_liters, total_handed_over_volume_liters, remaining_recorded_volume_liters, verified_deposits_count, pending_deposits_count }`.
+     - `finance_balance`: `{ total_dana_masuk_rp, total_pengeluaran_rp, total_grocery_expense_rp, saldo_dana_tercatat_rp }`.
+     - `grocery_summary`: `{ total_purchase_transactions, total_spent_rp, total_distribution_sessions, total_packages_distributed, total_recipients }`.
+     - `rt_collection_breakdown`: daftar 7 RT (`RT 01`..`RT 07`) berisi `{ rt, verified_volume_liters, verified_deposits_count, pending_deposits_count, active_residents_count, percentage_of_rw_volume }`.
+2. **Jejak Audit Permanen (`GET /api/reports/audit-logs` -> `200`)**
+   - Query opsional: `action`, `target_table`, `actor_role` (`WARGA`|`ADMIN_RT`|`SUPER_ADMIN_RW`), `start_date` (`YYYY-MM-DD`, WIB `+07:00`), `end_date` (`YYYY-MM-DD`, WIB `+07:00`), `limit` (default `100`, maks `500`), `offset` (default `0`).
+   - Response: `{ total_count, total_returned, limit, offset, items: [{ id, created_at, actor_id, actor_name, actor_username, actor_role, action, target_table, target_id, reason, ip_address }] }`. Gunakan `total_count` untuk menampilkan total halaman pagination di UI.
+- **Catatan Integrasi Frontend (`frontend/src/app/rw/page.tsx`, `frontend/src/app/rw/laporan/page.tsx`, & tab Audit di `frontend/src/app/rw/pengguna/page.tsx`):**
+  - **Dashboard RW (`/rw`):** Panggil `GET /api/reports/overview` untuk mengisi 3 blok KPI (`StatCard`), dan gunakan `GET /api/deposits` untuk komponen `OilTrendChart` / `RTComparisonChart`.
+  - **Tab Audit Log (`/rw/pengguna` tab `AUDIT` & `/rw/laporan`):** Panggil `GET /api/reports/audit-logs` dengan filter yang tersedia; tampilkan `actor_name`, `actor_role`, `action`, `target_table`, `reason`, dan `created_at`.
+  - **5 Tab Laporan Terpisah (`/rw/laporan` + Ekspor CSV):** Hubungkan masing-masing tab langsung ke endpoint sumber nyata backend (`API_BASE_URL` + Bearer JWT):
+    1. *Pengumpulan per RT:* `GET /api/deposits` (mendukung filter `?rt=RT 01` & `?status=Terverifikasi|Menunggu konfirmasi|Perlu diperiksa`).
+    2. *Penyerahan ke Dinas:* `GET /api/handovers` (`items`).
+    3. *Dana Masuk & Pengeluaran:* `GET /api/finance/transactions` (mendukung `?type=...`, `?category=...`, `?period=YYYY-MM`, `?start_date=...`, `?end_date=...`).
+    4. *Pembelian Sembako:* `GET /api/groceries/purchases` (`purchases`).
+    5. *Distribusi Paket:* `GET /api/groceries/distributions` (`distributions`).
+  - Fungsi `downloadCsv(...)` di frontend tetap dapat mengekspor baris hasil fetch API di atas ke file `.csv`.
 
 ### FR-15 --- Grafik Tren Pengumpulan Minyak Jelantah
 
@@ -717,7 +831,7 @@ perbedaan sebagai penjualan.
 
 Aplikasi menggunakan **7 tabel inti PostgreSQL** dan **1 bucket Supabase Storage** dengan kebijakan keamanan yang mengacu pada `DataSecurity.md`:
 
-1. **`public.users`:** Data akun Warga, 7 Admin RT, dan 1 Super Admin RW (`id`, `username`, `password`, `pin` ter-hash `bcrypt`, `is_first_login`, `nama_lengkap`, `role`, `rt`, `no_hp`, `total_liter`, `privacy_show_name`, `failed_login_attempts`, `locked_until`, `token_version`, `active`, `created_at`, `updated_at`). Tidak menyimpan saldo uang warga (`saldo_rupiah`) sesuai Aturan Bisnis #2.
+1. **`public.users`:** Data akun Warga, 7 Admin RT, dan 1 Super Admin RW (`id`, `username`, `password` & `pin` 100% ter-hash `bcrypt` tanpa plaintext, `is_first_login`, `nama_lengkap`, `role`, `rt`, `no_hp`, `total_liter`, `privacy_show_name`, `failed_login_attempts`, `locked_until`, `token_version`, `active`, `created_at`, `updated_at`). Tidak menyimpan saldo uang warga (`saldo_rupiah`) sesuai Aturan Bisnis #2.
 2. **`public.setoran`:** Pengajuan setoran warga (`estimated_volume_liters`, `proof_file_name`, `proof_path`, `status`) serta hasil konfirmasi volume aktual oleh Admin RT (`volume_liters`, `confirmed_by_id`, `confirmed_at`).
 3. **`public.penyerahan_dinas`:** Catatan serah terima minyak ke Dinas Kebersihan Kota Bekasi, memisahkan stok minyak masuk vs diserahkan, dan mencatat status dana terpisah (`Belum Diterima` / `Sudah Diterima`).
 4. **`public.dana_program`:** Catatan arus `DANA_MASUK` dan `PENGELUARAN` program RW.
@@ -901,101 +1015,113 @@ bisnis.
 
 Produk atau prototipe dianggap sesuai dengan PRD apabila:
 
--   [ ] Hanya minyak jelantah yang menjadi kategori pengumpulan.
+-   [x] Hanya minyak jelantah yang menjadi kategori pengumpulan.
 
--   [ ] Tidak ada pembayaran uang kepada warga atas minyak yang
+-   [x] Tidak ada pembayaran uang kepada warga atas minyak yang
 
     disedekahkan.
 
--   [ ] Warga diarahkan ke titik pengumpulan RT dan tidak diminta
+-   [x] Warga diarahkan ke titik pengumpulan RT dan tidak diminta
 
     memesan jadwal.
 
--   [ ] Tujuh Admin RT dapat dibedakan penugasannya.
+-   [x] Tujuh Admin RT dapat dibedakan penugasannya.
 
--   [ ] Admin RT hanya memiliki akses ke data RT masing-masing.
+-   [x] Admin RT hanya memiliki akses ke data RT masing-masing.
 
--   [ ] Admin dapat mencatat volume aktual dalam liter.
+-   [x] Admin dapat mencatat dan mengonfirmasi volume aktual dalam liter (terhubung ke `public.setoran` dan sinkron otomatis ke `users.total_liter`).
 
--   [ ] Super Admin dapat melihat data seluruh tujuh RT.
+-   [x] Super Admin dapat melihat data seluruh tujuh RT.
 
--   [ ] Volume terkumpul dan volume yang diserahkan ditampilkan
+-   [ ] Volume terkumpul dan volume yang diserahkan ditampilkan terpisah *(UI sudah terpisah & Backend API `/api/handovers` beserta `public.penyerahan_dinas` + sinkronisasi otomatis ke `public.dana_program` sudah selesai dan terverifikasi; tinggal disambungkan di halaman Frontend `/rw/penyerahan`)*.
 
-    terpisah.
+-   [ ] Dana masuk, pengeluaran, dan saldo dana tercatat ditampilkan terpisah *(UI sudah terpisah & Backend API `/api/finance/*` beserta `public.dana_program` sudah selesai dan terverifikasi; tinggal disambungkan di halaman Frontend `/rw/dana`, `/rt/dana`, dan `/warga/dana`)*.
 
--   [ ] Dana masuk, pengeluaran, dan saldo dana tercatat ditampilkan
+-   [ ] Pembelian sembako menyimpan detail item dan bukti transaksi *(UI, tabel `public.pembelian_sembako`, & API backend `/api/groceries/purchases` siap, tinggal integrasi frontend)*.
 
-    terpisah.
+-   [ ] Paket sembako memiliki satu komposisi standar *(UI & endpoint estimasi harga `latest_unit_prices` pada `/api/groceries/purchases` siap, tinggal integrasi frontend)*.
 
--   [ ] Pembelian sembako menyimpan detail item dan bukti transaksi.
+-   [ ] Setiap catatan distribusi menyimpan jumlah paket, komposisi paket standar saat disalurkan, dan bukti pendukung (tanpa fitur stok inventaris sembako) *(UI, tabel `public.distribusi_sembako`, & API backend `/api/groceries/distributions` siap, tinggal integrasi frontend)*.
 
--   [ ] Paket sembako memiliki satu komposisi standar.
+-   [x] Warga dapat melihat total kontribusi dari setoran terverifikasi (serta mengunggah foto bukti setoran ke bucket private Supabase Storage `bukti-setoran`).
 
--   [ ] Setiap catatan distribusi menyimpan jumlah paket, komposisi paket standar saat disalurkan, dan bukti pendukung (tanpa fitur stok inventaris sembako).
+-   [x] Data contoh tidak disajikan sebagai statistik nyata (setoran aktif 100% dibaca dari `public.setoran`).
 
--   [ ] Warga dapat melihat total kontribusi dari setoran terverifikasi.
+-   [x] Navigasi dan gaya visual konsisten di seluruh halaman.
 
--   [ ] Data contoh tidak disajikan sebagai statistik nyata.
+-   [x] Desain responsif dan sesuai kebutuhan tiap role.
 
--   [ ] Navigasi dan gaya visual konsisten di seluruh halaman.
+-   [x] Aksi penting dan perubahan data setoran/autentikasi memiliki konfirmasi dan jejak audit permanen di `public.audit_logs`.
 
--   [ ] Desain responsif dan sesuai kebutuhan tiap role.
+-   [x] Dashboard menyediakan grafik tren pengumpulan minyak jelantah.
 
--   [ ] Aksi penting dan perubahan data memiliki konfirmasi atau jejak
+-   [x] Grafik dapat menampilkan data harian, mingguan, dan bulanan.
 
-    audit yang sesuai.
+-   [x] Grafik dapat difilter berdasarkan periode.
 
--   [ ] Dashboard menyediakan grafik tren pengumpulan minyak jelantah.
+-   [x] Super Admin dapat membandingkan volume pengumpulan antar-7 RT.
 
--   [ ] Grafik dapat menampilkan data harian, mingguan, dan bulanan.
+-   [x] Admin RT hanya melihat grafik RT yang menjadi tanggung jawabnya.
 
--   [ ] Grafik dapat difilter berdasarkan periode.
+-   [x] Warga hanya melihat grafik kontribusi pribadinya.
 
--   [ ] Super Admin dapat membandingkan volume pengumpulan antar-7 RT.
+-   [x] Grafik menggunakan data setoran terverifikasi dan satuan liter.
 
--   [ ] Admin RT hanya melihat grafik RT yang menjadi tanggung jawabnya.
+-   [x] Grafik tidak mencampurkan volume minyak terkumpul dengan volume minyak yang telah diserahkan ke dinas.
 
--   [ ] Warga hanya melihat grafik kontribusi pribadinya.
+-   [x] Warga dan Admin RT melalui alur aktivasi login pertama (Nomor Rumah/Username + Nama Depan KK) lalu membuat PIN 6 digit, sedangkan Super Admin RW langsung login tanpa setup PIN perdana *(menunggu finalisasi tim bila ada revisi alur login)*.
 
--   [ ] Grafik menggunakan data setoran terverifikasi dan satuan liter.
+-   [x] Leaderboard pengumpulan minyak antar-RT menampilkan total liter masing-masing dari 7 RT dan hanya dapat diakses oleh Admin RT serta Super Admin RW (ditolak backend untuk Warga).
 
--   [ ] Grafik tidak mencampurkan volume minyak terkumpul dengan volume minyak yang telah diserahkan ke dinas.
+-   [ ] Halaman manajemen pengguna (`/rw/pengguna`) dan profil/ganti PIN (`/warga/profil`, `/rt/profil`) terhubung penuh ke API backend (`/api/users`, `/api/users/{id}`, `/api/users/me/profile`, `/api/auth/change-pin`) *(API backend lengkap & terverifikasi; tinggal integrasi di halaman frontend)*.
 
--   [ ] Warga dan Admin RT melalui alur aktivasi login pertama (Nomor Rumah/Username + Nama Depan KK) lalu membuat PIN 6 digit, sedangkan Super Admin RW langsung login tanpa setup PIN perdana.
+-   [ ] Halaman laporan & jejak audit (`/rw/laporan` & tab Audit `/rw/pengguna`) serta Dashboard RW (`/rw`) membaca data nyata dari API backend (`/api/reports/overview`, `/api/reports/audit-logs`, dan 5 endpoint transaksi terpisah RW) serta mendukung ekspor CSV *(seluruh API backend lengkap & terverifikasi; tinggal integrasi di halaman frontend)*.
 
--   [ ] Leaderboard pengumpulan minyak antar-RT menampilkan total liter masing-masing dari 7 RT dan hanya dapat diakses oleh Admin RT serta Super Admin RW (ditolak backend untuk Warga).
+### 13.1 Ringkasan Kesiapan Backend & Panduan Integrasi Tim Frontend
+
+Seluruh endpoint backend pada `backend/routers/` telah diimplementasikan dan terverifikasi terhubung ke Supabase (database + storage private `bukti-setoran`). Tim frontend dapat mengganti mock state di `AppContext` / halaman terkait dengan mengacu pada aturan berikut:
+
+1. **Konvensi Request & Error Global (`frontend/src/lib/api.ts`):**
+   - Selalu gunakan `API_BASE_URL` dan sertakan header `Authorization: Bearer <access_token>` dari JWT login.
+   - **`401 Unauthorized`:** Token kedaluwarsa atau `token_version` telah berubah (misal setelah ganti PIN, reset akun, atau penonaktifan akun oleh RW) — bersihkan sesi lokal dan arahkan ke `/login`.
+   - **`403 Forbidden`:** Role tidak berhak mengakses endpoint — tampilkan pesan akses ditolak / `RoleDeniedBanner`.
+   - **`400` / `422`:** Validasi input gagal (misal `correction_reason` atau `reason` wajib tidak diisi). Tampilkan `detail` pesan error dari JSON response backend dalam bahasa Indonesia.
+   - **`409 Conflict`:** Terjadi duplikasi data atau *stock warning* pada penyerahan dinas (`POST /api/handovers`).
+2. **Alur Unggah & Pratinjau Foto Bukti (Private Bucket `bukti-setoran`):**
+   - **Upload:** Kirim `FormData` (`file` JPG/PNG/WEBP maks. 2 MB) ke endpoint `/upload-proof` masing-masing modul (`POST /api/deposits/upload-proof`, `POST /api/handovers/upload-proof`, `POST /api/finance/upload-proof`, `POST /api/groceries/upload-proof`) terlebih dahulu. Seluruh endpoint mengembalikan format seragam `{ "proof_file_name", "proof_path" }`; kirim `proof_path` ke endpoint `POST` pencatatan data.
+   - **Tampil Foto:** Jangan pernah membangun URL publik storage secara manual; panggil endpoint `GET .../{id}/proof-url` untuk mendapatkan format seragam `{ "signed_url", "expires_in": 3600, "proof_file_name" }` (bila bukti berupa teks nama berkas non-storage, `signed_url` bernilai `null`).
+3. **Peta Endpoint untuk Integrasi Halaman Frontend:**
+   - **Autentikasi & PIN (`/login`):** `GET /api/auth/check-username/{username}`, `POST /api/auth/login`, `POST /api/auth/setup-pin`, `GET /api/auth/me`, `PUT /api/auth/change-pin`.
+   - **Setoran & Tren Minyak (`/warga/*`, `/rt/*`, `/rw/pengumpulan`):** `GET /api/deposits`, `POST /api/deposits/submit`, `POST /api/deposits/upload-proof`, `GET /api/deposits/{id}/proof-url`, `PUT /api/deposits/{id}/confirm`, `PATCH /api/deposits/{id}/status`.
+   - **Leaderboard RT (`/rt/leaderboard`, `/rw/leaderboard`):** `GET /api/leaderboard/rt` *(khusus `ADMIN_RT` & `SUPER_ADMIN_RW`)*.
+   - **Penyerahan Dinas (`/rw/penyerahan`):** `GET /api/handovers`, `POST /api/handovers`, `PATCH /api/handovers/{id}/confirm-fund`, `POST /api/handovers/upload-proof`, `GET /api/handovers/{id}/proof-url`.
+   - **Dana Program (`/warga/dana`, `/rt/dana`, `/rw/dana`):** `GET /api/finance/summary` *(semua role)*, `GET /api/finance/transactions`, `POST /api/finance/transactions`, `POST /api/finance/upload-proof`, `GET /api/finance/transactions/{id}/proof-url` *(khusus RW)*.
+   - **Pembelian & Distribusi Sembako (`/rw/pembelian`, `/rw/distribusi`):** `GET/POST /api/groceries/purchases`, `GET/POST /api/groceries/distributions`, `POST /api/groceries/upload-proof`, `GET /api/groceries/purchases/{id}/proof-url`, `GET /api/groceries/distributions/{id}/proof-url`.
+   - **Manajemen Pengguna & Profil (`/rw/pengguna`, `/warga/profil`, `/rt/profil`):** `GET/POST /api/users`, `PATCH /api/users/{user_id}`, `PATCH /api/users/me/profile`, `PUT /api/auth/change-pin`.
+   - **Dashboard RW & Pusat Laporan (`/rw`, `/rw/laporan`, tab Audit `/rw/pengguna`):** `GET /api/reports/overview`, `GET /api/reports/audit-logs`, serta 5 endpoint sumber data laporan per tab.
+4. **Cakupan Database Saat Ini (7 Tabel Inti — Bab 9.4):**
+   - Sesuai keputusan tim, database tetap dipertahankan pada **7 tabel inti** (`users`, `setoran`, `penyerahan_dinas`, `dana_program`, `pembelian_sembako`, `distribusi_sembako`, `audit_logs`).
+   - Data konfigurasi **7 Titik Pengumpulan RT (`FR-02`)** dan **Master Komposisi Paket Standar Aktif (`FR-11`)** sementara dikelola di sisi frontend (`collectionPoints` & `packageComposition`, sementara riwayat *snapshot* komposisi saat penyaluran tetap tersimpan permanen di `public.distribusi_sembako` dan referensi harga satuan terbaru dibaca dari `GET /api/groceries/purchases`) hingga data operasional final dikonfirmasi di Bab 14.
+5. **Checklist Environment Production Backend (Vercel):**
+   - Pastikan variabel `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET_KEY` (acak kuat), `ALLOWED_ORIGINS` (domain final frontend), serta `ENV=production` *(atau otomatis lewat `VERCEL_ENV=production`)* telah diatur di dashboard Vercel sebelum *go-live*.
 
 ## 14. Hal yang Masih Perlu Dikonfirmasi
 
-Hal berikut tidak boleh diasumsikan sebagai fakta sebelum dikonfirmasi
+Hal berikut tidak boleh diasumsikan sebagai fakta sebelum dikonfirmasi oleh pengelola:
 
-oleh pengelola:
+-   Logo final aplikasi (nama aplikasi telah ditetapkan: **MinyaKu**).
 
--   Logo final aplikasi (nama aplikasi telah ditetapkan: MinyaKu).
+-   Alamat pasti dan jam operasional setiap titik pengumpulan RT (`RT 01` s/d `RT 07`).
 
--   Alamat pasti setiap titik pengumpulan RT.
+-   Finalisasi kebijakan alur login & PIN (masih dalam diskusi tim; implementasi saat ini memakai Nomor Rumah + Nama Depan KK lalu PIN 6 digit dengan JWT).
 
--   Jam operasional atau aturan akses titik pengumpulan.
+-   Kebijakan pencatatan nama penerima satpam atau cukup jumlah penerima.
 
--   Siapa yang boleh mengubah status menjadi terverifikasi dan apakah
+-   Komposisi paket sembako standar dan aturan selisih/tumpahan volume minyak.
 
-    diperlukan pemeriksaan kedua.
+-   Format bukti serah terima Dinas Kebersihan dan nota pembelian sembako.
 
--   Kebijakan pencatatan nama penerima satpam atau cukup jumlah
-
-    penerima.
-
--   Komposisi paket sembako standar.
-
--   Aturan untuk selisih volume, tumpahan, atau penyesuaian stok.
-
--   Format bukti serah terima dan bukti transaksi yang akan digunakan.
-
--   Ketentuan teknis unggah foto, seperti format file dan batas ukuran file.
-
--   Teknologi, hosting, autentikasi, dan mekanisme ekspor yang akan
-
-    dipakai.
+*(Catatan keputusan teknis yang sudah ditetapkan: stack Next.js + FastAPI + Supabase PostgreSQL/Storage di Vercel, autentikasi JWT + `bcrypt` + RLS, ketentuan unggah foto bukti `JPG`/`PNG`/`WEBP` maks. 2 MB di bucket private `bukti-setoran`, serta wewenang verifikasi oleh Admin RT terkait atau Super Admin RW dengan koreksi beralasan audit).*
 
 ------------------------------------------------------------------------
 

@@ -10,7 +10,7 @@ class UserPublicResponse(BaseModel):
     rt: Optional[str] = None
     no_hp: Optional[str] = None
     is_first_login: bool
-    saldo_rupiah: int = 0
+    privacy_show_name: bool = True
     total_liter: float = 0.0
     active: bool = True
 
@@ -66,6 +66,36 @@ class CreateUserRequest(BaseModel):
     no_hp: Optional[str] = "-"
 
 
+class AdminUpdateUserRequest(BaseModel):
+    nama_lengkap: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    role: Optional[str] = Field(default=None, pattern="^(WARGA|ADMIN_RT)$")
+    rt: Optional[str] = Field(default=None, pattern="^RT 0[1-7]$")
+    no_hp: Optional[str] = Field(default=None, max_length=30)
+    active: Optional[bool] = None
+    reset_first_login: Optional[bool] = Field(
+        default=None,
+        description="Jika True, reset PIN dan wajibkan login pertama ulang serta hanguskan sesi aktif",
+    )
+    initial_password: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description="Opsional (wajib bersama reset_first_login=True): perbarui password awal (Nama Depan KK)",
+    )
+    reason: str = Field(
+        ...,
+        min_length=3,
+        max_length=500,
+        description="Alasan perubahan akun/penugasan untuk jejak audit (FR-13)",
+    )
+
+
+class UpdateOwnProfileRequest(BaseModel):
+    nama_lengkap: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    no_hp: Optional[str] = Field(default=None, max_length=30)
+    privacy_show_name: Optional[bool] = None
+
+
 def to_public_user(row: dict) -> UserPublicResponse:
     return UserPublicResponse(
         id=row["id"],
@@ -75,7 +105,7 @@ def to_public_user(row: dict) -> UserPublicResponse:
         rt=row.get("rt"),
         no_hp=row.get("no_hp"),
         is_first_login=bool(row.get("is_first_login", False)),
-        saldo_rupiah=int(row.get("saldo_rupiah") or 0),
+        privacy_show_name=bool(row.get("privacy_show_name", True)),
         total_liter=float(row.get("total_liter") or 0.0),
         active=bool(row.get("active", True)),
     )
