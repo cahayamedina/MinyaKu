@@ -122,9 +122,7 @@ Aturan berikut tidak boleh dilanggar oleh desain maupun implementasi:
 
     lingkup.
 
-2.  Minyak jelantah dari warga merupakan **sedekah**. Warga tidak
-
-    menerima uang, saldo, atau imbalan finansial dari setoran minyak.
+2.  Minyak jelantah dari warga merupakan **sedekah**. Pada Fase 1 (implementasi saat ini), warga tidak menerima uang, saldo, atau imbalan finansial dari setoran minyak. *(Catatan Roadmap Fase 2 — `FR-17`, eksekusi ditunda: disiapkan rancangan sistem **Poin Apresiasi Non-Tunai** berbasis 30% dana masuk terverifikasi tanpa mengubah larangan pembayaran tunai langsung saat setor).*
 
 3.  Setiap RT memiliki titik pengumpulan tetap.
 
@@ -289,7 +287,7 @@ mengekspor laporan.
 
 -   Pengumpulan plastik, kertas, kardus, besi, atau barang lain.
 
--   Pembayaran atau imbalan uang kepada warga.
+-   Pembayaran atau imbalan uang tunai langsung kepada warga *(rancangan poin apresiasi non-tunai masuk dalam Roadmap Fase 2 pada `FR-17` — eksekusi ditunda)*.
 
 -   Penjemputan minyak dari rumah warga.
 
@@ -775,6 +773,51 @@ Ketentuan:
 - Informasi yang ditampilkan per RT meliputi peringkat, nama RT, total volume (Liter), jumlah warga yang berpartisipasi dibanding total akun warga terdaftar, persentase kontribusi terhadap total RW, serta penanda `"RT Anda"` bagi Admin RT.
 - **Pembatasan akses:** Fitur ini hanya dapat diakses oleh **Admin RT** dan **Super Admin RW**. Endpoint backend (`GET /api/leaderboard/rt`) wajib memvalidasi JWT dan menolak peran **Warga** (`403 Forbidden`).
 
+### FR-17 --- Sistem Poin Apresiasi Warga & Alokasi Dana Berkelanjutan *(Roadmap Fase 2 — Eksekusi Ditunda)*
+
+> **Status Implementasi:** **Rancangan / Ditunda (*Delayed*).** Fitur ini belum dieksekusi pada database maupun kode backend/frontend Fase 1 (database tetap pada 7 tabel inti Bab 9.4 sampai tim menyetujui dimulainya Fase 2).
+
+#### 1. Skema Alokasi Dana Masuk (Harga Acuan: `Rp 8.000 / Liter`)
+
+Untuk memastikan program sosial tetap dominan, warga mendapat apresiasi terukur, dan biaya operasional/server *production* tertutup secara mandiri tanpa membebani kas RW, setiap penerimaan dana dari Dinas Kebersihan (`DANA_MASUK` berstatus `Sudah Diterima`) dialokasikan ke 3 pos terpisah:
+
+| Pos Alokasi | Persentase | Nilai per Liter (`Rp 8.000`) | Keterangan & Aturan |
+| :--- | :---: | :---: | :--- |
+| **Pos Sedekah Sembako Satpam** | **65%** | Rp 5.200 | Prioritas utama untuk pembelian & distribusi paket sembako seragam satpam. |
+| **Pos Pool Poin Warga** | **30%** | Rp 2.400 | Dana cadangan khusus untuk penukaran poin apresiasi non-tunai warga. |
+| **Pos Operasional & Infrastruktur IT** | **Maks. 5%** | Rp 400 | Bersifat *fixed cap* (sesuai biaya aktual domain, hosting, & perlengkapan titik RT). **100% surplus akhir periode otomatis dikembalikan ke Pos Sedekah.** |
+
+#### 2. Analisis Titik Impas (*Break-Even Point*) Biaya IT dari Pos 5% (`Rp 400 / Liter`)
+
+| Level Infrastruktur Production | Estimasi Biaya / Bulan | Volume Minimal (BEP) | Rata-rata per RT (7 RT) |
+| :--- | :---: | :---: | :---: |
+| **Mode Hemat** *(Vercel Free + Supabase Free + Domain)* | Rp 20.000 | **50 Liter / bulan** | ~7,2 L / RT |
+| **Mode Hemat + Cadangan Perlengkapan RT** | Rp 50.000 | **125 Liter / bulan** | ~18 L / RT |
+| **Mode Stabil 24/7** *(Supabase Pro + Vercel Free + Domain)* | Rp 420.000 | **1.050 Liter / bulan** | 150 L / RT *(~3–4 RW)* |
+| **Mode Full Pro / Multi-RW** *(Supabase Pro + Vercel Pro + Domain)* | Rp 740.000 | **1.850 Liter / bulan** | ~265 L / RT *(~6 RW)* |
+
+#### 3. Aturan Perolehan, Penukaran & Anti-Defisit Poin
+- **Sumber Poin:** Poin hanya bertambah ketika setoran warga dikonfirmasi berstatus **`Terverifikasi`** oleh Admin RT/RW (bukan saat `Menunggu konfirmasi` atau `Perlu diperiksa`). Koreksi audit volume otomatis menyesuaikan selisih poin secara atomik.
+- **Formula Konversi Standar:** **`1 Liter terverifikasi = 240 Poin`** (setara nilai acuan **`1 Poin = Rp 10`**, mengikuti porsi 30% = Rp 2.400/L). Apabila harga beli Dinas berubah, nilai tukar katalog per periode disesuaikan terhadap saldo aktual **Pos Pool Poin Warga** agar kas RW tidak pernah defisit.
+- **Syarat Ketersediaan Dana (*Anti-Defisit*):** Penukaran poin hanya dapat diproses apabila saldo **Pos Pool Poin Warga** dari dana Dinas yang benar-benar sudah diterima (`Sudah Diterima`) mencukupi.
+- **Bentuk Penukaran Non-Tunai:** Untuk menghindari biaya administrasi transfer mikro dan menjaga semangat sosial, penukaran poin diarahkan ke:
+  1. **Katalog Kebutuhan Dapur** *(misal 1.200 Poin / 5 L setara Rp 12.000, atau 2.400 Poin / 10 L setara Rp 24.000 untuk minyak goreng kemasan baru / gula / sembako)*.
+  2. **Potongan Iuran RT** *(iuran kebersihan / keamanan RT)*.
+  3. **Fitur "Sedekahkan Poin Saya":** Warga dapat secara sukarela mengalihkan sebagian/seluruh poinnya kembali ke **Pos Sedekah Sembako Satpam**.
+- **Verifikasi & Audit:** Seluruh transaksi penambahan (`EARN`), penukaran (`REDEEM`), pengalihan sedekah (`DONATE_BACK`), dan koreksi poin wajib tercatat permanen di `public.audit_logs`.
+
+#### 4. Rancangan Skema Database Tambahan *(Belum Diterapkan — Menunggu Eksekusi Fase 2)*
+Apabila Fase 2 disetujui untuk dieksekusi, penambahan yang direncanakan tanpa merusak 7 tabel inti adalah:
+1. **`public.riwayat_poin` (*append-only ledger*):** `id`, `user_id` (FK `users.id`), `deposit_id` (FK opsional `setoran.id`), `redemption_id` (FK opsional `penukaran_poin.id`), `type` (`EARN` | `REDEEM` | `DONATE_BACK` | `ADJUSTMENT`), `points_delta` (`integer`), `balance_after` (`integer`), `notes`, `created_by_id`, `created_at`. *(Opsional kolom ringkasan `total_points` pada `public.users` yang disinkronkan secara atomik via RPC).*
+2. **`public.penukaran_poin`:** `id`, `user_id`, `rt`, `points_used` (`> 0`), `reward_type` (`BARANG` | `POTONGAN_IURAN` | `SEDEKAH_KEMBALI`), `reward_description`, `estimated_value_rp`, `status` (`Diajukan` | `Disetujui` | `Selesai` | `Ditolak`), `processed_by_id`, `proof_path`, `notes`, `created_at`, `processed_at`.
+3. **Alokasi pada `public.dana_program`:** Menambahkan metadata `pool_allocation` (`jsonb`) pada entri `DANA_MASUK` untuk mencatat pembagian otomatis `sedekah_rp` (65%), `poin_warga_rp` (30%), dan `operasional_it_rp` (5%) beserta catatan pengalihan surplus operasional ke sedekah.
+
+#### 5. Rancangan Kontrak API Backend *(Fase 2 — Belum Diimplementasikan)*
+- `GET /api/points/me` *(Khusus `WARGA`)* — Melihat saldo poin aktif, estimasi nilai tukar, dan riwayat mutasi `EARN`/`REDEEM`/`DONATE_BACK`.
+- `POST /api/points/redeem` *(Khusus `WARGA`)* — Mengajukan penukaran poin (validasi saldo poin cukup & status akun aktif).
+- `POST /api/points/donate-back` *(Khusus `WARGA`)* — Menyedekahkan poin kembali ke Pos Sedekah Sembako Satpam.
+- `GET /api/points/redemptions` & `PATCH /api/points/redemptions/{id}` *(`ADMIN_RT` khusus RT-nya & `SUPER_ADMIN_RW`)* — Meninjau, menyetujui/menyelesaikan, atau menolak pengajuan penukaran poin dengan bukti serah terima & catatan audit log.
+
 ## 9. Persyaratan Data dan Perhitungan
 
 ### 9.1 Volume minyak
@@ -816,6 +859,8 @@ perbedaan sebagai penjualan.
 -   Hindari menghitung transaksi yang sama dua kali.
 
 -   Dana yang belum diterima tidak boleh dihitung sebagai dana masuk.
+
+-   *(Roadmap Fase 2 — `FR-17`, ditunda):* Setiap `DANA_MASUK` terverifikasi dialokasikan ke 3 pos terpisah: **65% Sedekah Sembako**, **30% Pool Poin Warga**, dan **Maks. 5% Operasional & IT** (*fixed cap*, surplus dikembalikan ke Pos Sedekah).
 
 ### 9.3 Paket sembako standar dan distribusi
 
@@ -1120,6 +1165,8 @@ Hal berikut tidak boleh diasumsikan sebagai fakta sebelum dikonfirmasi oleh peng
 -   Komposisi paket sembako standar dan aturan selisih/tumpahan volume minyak.
 
 -   Format bukti serah terima Dinas Kebersihan dan nota pembelian sembako.
+
+-   Jadwal aktivasi Fase 2 (`FR-17`: Sistem Poin Apresiasi Warga 65/30/5%), daftar katalog penukaran non-tunai (barang dapur / potongan iuran RT), serta batas minimum poin untuk penukaran.
 
 *(Catatan keputusan teknis yang sudah ditetapkan: stack Next.js + FastAPI + Supabase PostgreSQL/Storage di Vercel, autentikasi JWT + `bcrypt` + RLS, ketentuan unggah foto bukti `JPG`/`PNG`/`WEBP` maks. 2 MB di bucket private `bukti-setoran`, serta wewenang verifikasi oleh Admin RT terkait atau Super Admin RW dengan koreksi beralasan audit).*
 
